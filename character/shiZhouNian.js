@@ -1059,9 +1059,11 @@ const pack_skills = {
                     player.removeZhiShiWu('wuXiShuFu_xiaoGuo');
                     'step 3'
                     if (player.hasJiChuXiaoGuo('_xuRuo')) {
+                        event.xuRuo=true;
                         player.discard(player.getJiChuXiaoGuo('_xuRuo'), '_xuRuo').set('visible', true);
                     }
                     'step 4'
+                    if(event.xuRuo) event.trigger('otherJiChuXiaoGuo')
                     player.removeSkill('wuXiShuFu_xiaoGuo');
                 },
             }
