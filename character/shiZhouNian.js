@@ -6508,7 +6508,7 @@ const pack_skills = {
         forced: true,
         trigger: { player: 'chengShouShangHaiBegin' },
         filter: function (event, player) {
-            return player.isHengZhi()&&event.num > 0;
+            return player.isHengZhi()&&event.num > 0 &&event.faShu;
         },
         content: async function (event, trigger, player) {
             trigger.changeDamageNum(-1);
