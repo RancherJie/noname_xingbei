@@ -504,9 +504,10 @@ game.import('character',function(lib,game,ui,get,ai,_status){
                 },
             },
             boYongZhiLi: {
-                trigger: {global: "triggerAfter",},
+                trigger: {global: ["triggerAfter",'otherJiChuXiaoGuo'],},
                 forced: true,
-                filter: function (event, player) {
+                filter: function (event, player,name) {
+                    if(name=='otherJiChuXiaoGuo') return true;
                     if(!event.skill) return false;
                     var skill = get.info(event.skill);
                     if(!skill) return false;
