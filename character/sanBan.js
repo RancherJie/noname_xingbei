@@ -20,7 +20,7 @@ game.import('character',function(lib,game,ui,get,ai,_status){
             san_shengQiangQiShi:['shengQiangQiShi_name','shengGroup','3/4',['san_shenShengXinYang','huiYao','chengJie','shengJi','tianQiang','diQiang','shengGuangQiYu'],['character:shengQiangQiShi']],
             san_maoXianJia:['maoXianJia_name','huanGroup','3/4',['qiZha','qiangYun','diXiaFaZe','san_maoXianJiaTianTang','touTianHuanRi'],['character:maoXianJia']],
             san_xianZhe:['xianZhe_name','yongGroup',4,['san_zhiHuiFaDian','faShuFanTan','moDaoFaDian','shengJieFaDian'],['character:xianZhe']],
-            san_lingHunShuShi:['lingHunShuShi_name','huanGroup','4/5',["lingHunTunShi","san_lingHunZhaoHuan",'lingHunZhuanHuan',"san_lingHunJingXiang","lingHunZhenBao","lingHunFuYu","lingHunLianJie","lingHunZengFu","huangSeLingHun","lanSeLingHun"],['character:lingHunShuShi']],
+            san_lingHunShuShi:['lingHunShuShi_name','huanGroup','4/5',["lingHunTunShi","san_lingHunZhaoHuan",'lingHunZhuanHuan',"san_lingHunJingXiang","lingHunZhenBao","lingHunFuYu","san_lingHunLianJie","lingHunZengFu","huangSeLingHun","lanSeLingHun"],['character:lingHunShuShi']],
             san_nvWuShen:['nvWuShen_name','shengGroup','3/4',['shenShengZhuiJi','zhiXuZhiYin','san_hePingXingZhe','san_junShenWeiGuang','san_yingLingZhaoHuan'],['character:nvWuShen']],
             san_yingLingRenXing:['yingLingRenXing_name','yongGroup',4,['zhanWenZhangWo','nuHuoYaZhi','zhanWenSuiJi','moWenRongHe','san_fuWenGaiZao','shuangChongHuiXiang','zhanWen','moWen'],['character:yingLingRenXing']],
             san_moQiang:['moQiang_name','huanGroup',4,['san_anZhiJieFang','huanYingXingChen','heiAnShuFu','anZhiZhangBi','chongYing','qiHeiZhiQiang'],['character:moQiang']],
@@ -620,6 +620,132 @@ game.import('character',function(lib,game,ui,get,ai,_status){
                     }
                 }
             },
+            san_lingHunLianJie:{
+                type: 'qiDong',
+                trigger: { player: 'qiDong' },
+                filter: function (event, player) {
+                    if (game.players.length == 4) return false;
+                    if (player.storage.lingHunLianJieTarget) return false;
+                    return player.hasZhiShiWu('huangSeLingHun') && player.hasZhiShiWu('lanSeLingHun');
+                },
+                content: async function (event, trigger, player) {
+                    await player.removeZhiShiWu('huangSeLingHun');
+                    await player.removeZhiShiWu('lanSeLingHun');
+                    var target = await player.chooseTarget('将【灵魂链接】放置于一名队友面前', true, function (card, player, target) {
+                        return target != player && target.side == player.side;
+                    }).forResultTargets();
+                    target = target[0];
+
+                    player.storage.lingHunLianJieTarget = target;
+                    await target.addZhiShiWu('lingHunLianJie', true);
+                },
+                intro: {
+                    name: '[专属]灵魂链接',
+                    content: "<span class='tiaoJian'>(每当你们之间有人承受伤害时⑥，移除X点</span><span class='lan'>【蓝色灵魂】</span><span class='tiaoJian'>)</span>将X点伤害转移给另1人，转移后的伤害为法术伤害⑥。",
+                    nocount: true,
+                },
+                onremove: 'storage',
+                markimage: 'image/card/zhuanShu/lingHunLianJie.png',
+                group: 'lingHunLianJie_xiaoGuo',
+                subSkill: {
+                    xiaoGuo: {
+                        trigger: { global: 'chengShouShangHai' },
+                        filter: function (event, player) {
+                            if (event.lingHunLianJie) return false;
+                            if (!player.storage.lingHunLianJieTarget) return false;
+                            if (!(event.player == player.storage.lingHunLianJieTarget || event.player == player)) return false;
+                            return player.hasZhiShiWu('lanSeLingHun');
+                        },
+                        async cost(event, trigger, player) {
+                            var num = player.countZhiShiWu('lanSeLingHun');
+                            var list = [];
+                            for (var i = 1; i <= num; i++) {
+                                if (i > trigger.num) break;
+                                list.push(i);
+                            }
+                            list.push('cancel2');
+                            //计算移除量
+                            var num1 = player.getHandcardLimit() - player.countCards('h');
+                            var num2 = player.storage.lingHunLianJieTarget.getHandcardLimit() - player.storage.lingHunLianJieTarget.countCards('h');
+                            if (trigger.player == player) {
+                                var yiChu = trigger.num - num1;
+                                yiChu = Math.min(yiChu, list.length - 1);
+                                yiChu = Math.min(yiChu, num2);
+                            } else {
+                                var yiChu = trigger.num - num2;
+                                yiChu = Math.min(yiChu, list.length - 1);
+                                yiChu = Math.min(yiChu, num1);
+                            }
+                            yiChu = Math.max(yiChu, 1);
+
+                            if (event.player.name == 'xianZhe' && event.faShu == true) {
+                                if (event.num == 1 || event.num == 4) yiChu = 'cancel2';
+                            }
+                            var num1 = player.getHandcardLimit() - player.countCards('h');
+                            var num2 = player.storage.lingHunLianJieTarget.getHandcardLimit() - player.storage.lingHunLianJieTarget.countCards('h');
+                            if (event.player == player) {
+                                if (event.num <= num1) yiChu = 'cancel2';
+                            } else {
+                                if (event.num <= num2) yiChu = 'cancel2';
+                            }
+
+
+                            var name = get.translation(trigger.player);
+                            var str = `<br>${name}承受了${trigger.num}点伤害`;
+                            var control = await player.chooseControl(list)
+                                .set('prompt', get.prompt('lingHunLianJie') + str)
+                                .set('prompt2', lib.translate.lingHunLianJie_info)
+                                .set('ai', function (player) {
+                                    var yiChu = _status.event.yiChu;
+                                    if (yiChu == 'cancel2') return 'cancel2';
+                                    else return yiChu - 1;
+                                })
+                                .set('yiChu', yiChu)
+                                .forResultControl();
+                            event.result = {
+                                bool: control != 'cancel2',
+                                cost_data: control,
+                            }
+                        },
+                        content: function () {
+                            'step 0'
+                            event.num = event.cost_data;
+                            player.removeZhiShiWu('lanSeLingHun', event.num)
+                            trigger.num -= event.num;
+                            'step 1'
+                            var list = [player, player.storage.lingHunLianJieTarget];
+                            list.sortBySeat(_status.currentPhase);
+                            if (list[0] == player) {
+                                if (trigger.player == player) {
+                                    trigger.insertAfter(function () {
+                                        player.faShuDamage(num, source).set('step', 5).set('lingHunLianJie', true);
+                                    }, {
+                                        player: player.storage.lingHunLianJieTarget,
+                                        num: event.num,
+                                        source: player,
+                                    });
+                                } else {
+                                    player.faShuDamage(event.num, player).set('step', 5).set('lingHunLianJie', true);
+                                }
+                            } else {
+                                if (trigger.player == player) {
+                                    player.storage.lingHunLianJieTarget.faShuDamage(event.num, player).set('step', 5).set('lingHunLianJie', true);
+                                } else {
+                                    trigger.insertAfter(function () {
+                                        player.faShuDamage(num, player).set('step', 5).set('lingHunLianJie', true);
+                                    }, {
+                                        player: player,
+                                        num: event.num,
+                                    })
+                                }
+                            }
+                        },
+                    }
+                },
+                check: function (event, player) {
+                    return player.canGongJi() || player.canFaShu();
+                }
+            },
 
             san_chenLunXieZouQu:{
                 trigger:{global:'damageAfter'},
@@ -1117,6 +1243,9 @@ game.import('character',function(lib,game,ui,get,ai,_status){
             san_lingHunZhaoHuan_info:"<span class='tiaoJian'>(弃X张法术牌[展示])</span>你+(X+1)点<span class='lan'>【蓝色灵魂】</span>。",
             san_lingHunJingXiang:"[法术]灵魂镜像",
             san_lingHunJingXiang_info:"<span class='tiaoJian'>(移除2点</span><span class='hong'>【黄色灵魂】</span><span class='tiaoJian'>)</span>你弃3张牌，目标角色摸3张牌[强制]，但最多补到其手牌上限。",
+            san_lingHunLianJie: "(专)[启动]灵魂链接",
+            san_lingHunLianJie_xiaoGuo: "(专)灵魂链接",
+            san_lingHunLianJie_info: "<span class='tiaoJian'>(仅你队友数>1时可发动，移除1点</span><span class='hong'>【黄色灵魂】</span><span class='tiaoJian'>和1点</span><span class='lan'>【蓝色灵魂】</span><span class='tiaoJian'>)</span>将【灵魂链接】放置于一名队友面前，<span class='tiaoJian'>(每当你们之间有人承受伤害时⑥，移除X点</span><span class='lan'>【蓝色灵魂】</span><span class='tiaoJian'>)</span>将X点伤害转移给另1人，转移后的伤害为法术伤害⑥。",
 
             san_chenLunXieZouQu:"[响应]沉沦协奏曲[回合限定]",
             san_chenLunXieZouQu_info:"<span class='tiaoJian'>(一回合内我方对至少2名对手造成法术伤害③且结算之后，弃2张同系牌[展示])</span>对目标对手造成1点法术伤害③。",
