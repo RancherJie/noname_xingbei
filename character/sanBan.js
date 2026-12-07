@@ -625,7 +625,7 @@ game.import('character',function(lib,game,ui,get,ai,_status){
                 trigger: { player: 'qiDong' },
                 filter: function (event, player) {
                     if (game.players.length == 4) return false;
-                    if (player.storage.lingHunLianJieTarget) return false;
+                    if (player.storage.san_lingHunLianJieTarget) return false;
                     return player.hasZhiShiWu('huangSeLingHun') && player.hasZhiShiWu('lanSeLingHun');
                 },
                 content: async function (event, trigger, player) {
@@ -636,8 +636,8 @@ game.import('character',function(lib,game,ui,get,ai,_status){
                     }).forResultTargets();
                     target = target[0];
 
-                    player.storage.lingHunLianJieTarget = target;
-                    await target.addZhiShiWu('lingHunLianJie', true);
+                    player.storage.san_lingHunLianJieTarget = target;
+                    await target.addZhiShiWu('san_lingHunLianJie', true);
                 },
                 intro: {
                     name: '[专属]灵魂链接',
@@ -646,14 +646,14 @@ game.import('character',function(lib,game,ui,get,ai,_status){
                 },
                 onremove: 'storage',
                 markimage: 'image/card/zhuanShu/lingHunLianJie.png',
-                group: 'lingHunLianJie_xiaoGuo',
+                group: 'san_lingHunLianJie_xiaoGuo',
                 subSkill: {
                     xiaoGuo: {
                         trigger: { global: 'chengShouShangHai' },
                         filter: function (event, player) {
-                            if (event.lingHunLianJie) return false;
-                            if (!player.storage.lingHunLianJieTarget) return false;
-                            if (!(event.player == player.storage.lingHunLianJieTarget || event.player == player)) return false;
+                            if (event.san_lingHunLianJie) return false;
+                            if (!player.storage.san_lingHunLianJieTarget) return false;
+                            if (!(event.player == player.storage.san_lingHunLianJieTarget || event.player == player)) return false;
                             return player.hasZhiShiWu('lanSeLingHun');
                         },
                         async cost(event, trigger, player) {
@@ -666,7 +666,7 @@ game.import('character',function(lib,game,ui,get,ai,_status){
                             list.push('cancel2');
                             //计算移除量
                             var num1 = player.getHandcardLimit() - player.countCards('h');
-                            var num2 = player.storage.lingHunLianJieTarget.getHandcardLimit() - player.storage.lingHunLianJieTarget.countCards('h');
+                            var num2 = player.storage.san_lingHunLianJieTarget.getHandcardLimit() - player.storage.san_lingHunLianJieTarget.countCards('h');
                             if (trigger.player == player) {
                                 var yiChu = trigger.num - num1;
                                 yiChu = Math.min(yiChu, list.length - 1);
@@ -682,7 +682,7 @@ game.import('character',function(lib,game,ui,get,ai,_status){
                                 if (event.num == 1 || event.num == 4) yiChu = 'cancel2';
                             }
                             var num1 = player.getHandcardLimit() - player.countCards('h');
-                            var num2 = player.storage.lingHunLianJieTarget.getHandcardLimit() - player.storage.lingHunLianJieTarget.countCards('h');
+                            var num2 = player.storage.san_lingHunLianJieTarget.getHandcardLimit() - player.storage.san_lingHunLianJieTarget.countCards('h');
                             if (event.player == player) {
                                 if (event.num <= num1) yiChu = 'cancel2';
                             } else {
@@ -693,8 +693,8 @@ game.import('character',function(lib,game,ui,get,ai,_status){
                             var name = get.translation(trigger.player);
                             var str = `<br>${name}承受了${trigger.num}点伤害`;
                             var control = await player.chooseControl(list)
-                                .set('prompt', get.prompt('lingHunLianJie') + str)
-                                .set('prompt2', lib.translate.lingHunLianJie_info)
+                                .set('prompt', get.prompt('san_lingHunLianJie') + str)
+                                .set('prompt2', lib.translate.san_lingHunLianJie_info)
                                 .set('ai', function (player) {
                                     var yiChu = _status.event.yiChu;
                                     if (yiChu == 'cancel2') return 'cancel2';
@@ -713,26 +713,26 @@ game.import('character',function(lib,game,ui,get,ai,_status){
                             player.removeZhiShiWu('lanSeLingHun', event.num)
                             trigger.num -= event.num;
                             'step 1'
-                            var list = [player, player.storage.lingHunLianJieTarget];
+                            var list = [player, player.storage.san_lingHunLianJieTarget];
                             list.sortBySeat(_status.currentPhase);
                             if (list[0] == player) {
                                 if (trigger.player == player) {
                                     trigger.insertAfter(function () {
-                                        player.faShuDamage(num, source).set('step', 5).set('lingHunLianJie', true);
+                                        player.faShuDamage(num, source).set('step', 5).set('san_lingHunLianJie', true);
                                     }, {
-                                        player: player.storage.lingHunLianJieTarget,
+                                        player: player.storage.san_lingHunLianJieTarget,
                                         num: event.num,
                                         source: player,
                                     });
                                 } else {
-                                    player.faShuDamage(event.num, player).set('step', 5).set('lingHunLianJie', true);
+                                    player.faShuDamage(event.num, player).set('step', 5).set('san_lingHunLianJie', true);
                                 }
                             } else {
                                 if (trigger.player == player) {
-                                    player.storage.lingHunLianJieTarget.faShuDamage(event.num, player).set('step', 5).set('lingHunLianJie', true);
+                                    player.storage.san_lingHunLianJieTarget.faShuDamage(event.num, player).set('step', 5).set('san_lingHunLianJie', true);
                                 } else {
                                     trigger.insertAfter(function () {
-                                        player.faShuDamage(num, player).set('step', 5).set('lingHunLianJie', true);
+                                        player.faShuDamage(num, player).set('step', 5).set('san_lingHunLianJie', true);
                                     }, {
                                         player: player,
                                         num: event.num,
