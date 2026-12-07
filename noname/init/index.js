@@ -427,6 +427,7 @@ export async function boot() {
 	const bundledExtensions = [
 		{ name: "无名杯UI优化包", enabled: true },
 		{ name: "百年战争·序章", enabled: false },
+		{ name: "百年战争·纷争", enabled: false },
 		{ name: "十周年-噩梦人机", enabled: false },
 		{ name: "十周年-AI优化版", enabled: true },
 		{ name: "宿命挽歌", enabled: false },

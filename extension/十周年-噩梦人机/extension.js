@@ -84,8 +84,23 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
         "大罪司教", "古神祭祀"
     ];
     var nightmareCharacterImageSet = Object.create(null);
-    nightmareCharacterImageIds.forEach(function (id) { nightmareCharacterImageSet[id] = true; });
+    // 破晓仅接入头像，按本体角色 ID 匹配，避免职业名与其他角色包混用。
+    var poXiaoCharacterImageIds = [
+        "youXia", "tianmaqishi", "shengtangcike", "dasiji", "lianjinshushi",
+        "xuetianshi", "shouwangzhe", "fengbaozhizhengguan", "longqitongshuai",
+        "zhanXingJia", "jianwuzhe", "wudoujia", "qumozhe", "xingwenshi",
+        "anzhiwangnv", "huangjiashiwei", "zhoushushi", "beifangzhuzhe",
+        "youhunfashi", "dadiwushi", "longzhiqiyuezhe", "zhangejisi",
+        "shuangxuegongzhu", "longyuzhe", "caijuezhe", "xinlingsushi", "zhenLongNvWang"
+    ];
+    nightmareCharacterImageIds.concat(poXiaoCharacterImageIds).forEach(function (id) {
+        nightmareCharacterImageSet[id] = true;
+    });
     var nightmareCharacterImageAliases = {
+        gai_zhenLongNvWang: "zhenLongNvWang",
+        gai_caijuezhe: "caijuezhe",
+        gai_longzhiqiyuezhe: "longzhiqiyuezhe",
+        gai_dasiji: "dasiji",
         trick_maoXianJia: "maoXianJia",
         trick_shengGong: "shengGong",
         san_fengZhiJianSheng: "fengZhiJianSheng",
@@ -128,155 +143,216 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
     // 技能实现依赖十周年角色包延迟载入，但联机客户端需要提前取得名称与说明，
     // 否则 addSkill 只同步技能ID后，非主机无法生成噩梦词条。
     var nightmareDisplayMetadata = {
-        "nightmare_yuFengErXing": ["【御风而行】", "回合开始时，你+1<span class='lan'>【水晶】</span>。"],
-        "nightmare_kuangFengZhouYu": ["【狂风骤雨】", "本回合攻击每命中1次，后续主动攻击伤害+1。"],
-        "nightmare_xueZhiKeWang": ["【血之渴望】", "你的主动攻击同时附带【血影狂刀】与【血腥咆哮】的效果。"],
-        "nightmare_shiXueKuangHua": ["【嗜血狂化】", "主动攻击命中后，若我方战绩区有<span style=\"color:#E02B17\">【宝石】</span>，可以消耗1<span style=\"color:#E02B17\">【宝石】</span>，发动【狂化】。"],
-        "nightmare_yingYan": ["【鹰眼】", "【贯穿射击】造成的伤害+1。"],
-        "nightmare_zhiMingJuJi": ["【致命狙击】", "【狙击】改为令目标将手牌补至7张。"],
-        "nightmare_wanXiangFengYin": ["【万象封印】", "你可以将法术牌当作对应系别的【X之封印】使用。"],
-        "nightmare_wuXingJinJue": ["【五行禁绝】", "你的5种【X之封印】造成的法术伤害均改为4点。"],
-        "nightmare_anYingChuBei": ["【暗影储备】", "【潜行】计算攻击伤害加成时，你的能量数至少视为2。"],
-        "nightmare_shuiYingWuHen": ["【水影无痕】", "发动【水影】时，可以额外将1张非水系手牌视为水系牌弃置。"],
-        "nightmare_shenEn": ["【神恩】", "回合开始时，选择1名我方角色+1【治疗】。"],
-        "nightmare_shenShengLingYu": ["【神圣领域】", "我方角色的【治疗】被消耗后，令另一名【治疗】未满的我方角色+1【治疗】。"],
-        "nightmare_shouHuZhiYi": ["【守护之翼】", "有己方角色受到伤害时，若其没有【圣盾】，使其获得【圣盾】。"],
-        "nightmare_tianShiJiangLin": ["【天使降临】", "我方角色触发【圣盾】时，其+1【治疗】；若其【治疗】已满，改为你+1【治疗】。"],
-        "nightmare_moLiXunHuan": ["【魔力循环】", "回合结束时，若你的手牌数大于4，弃置2张手牌。"],
-        "nightmare_wuXianMoLi": ["【无限魔力】", "造成法术伤害后，你+1<span style=\"color:#E02B17\">【宝石】</span>。"],
-        "nightmare_anYingTunShi": ["【暗影吞噬】", "发动【暗影凝聚】时不再对自己造成法术伤害。"],
-        "nightmare_xiuLuoBuMie": ["【修罗不灭】", "【修罗连斩】使用的攻击牌不再有系别要求，且伤害+2。"],
-        "nightmare_shengQiangLueDuo": ["【圣枪掠夺】", "回合开始时，可以将其他1名有【治疗】的角色的1【治疗】转移给你。"],
-        "nightmare_shenShengWuZhuang": ["【神圣武装】", "发动【天枪】或【地枪】时，移除的【治疗】数-1。"],
-        "nightmare_yuanSuGongMing": ["【元素共鸣】", "【陨石】【冰冻】【火球】【风刃】【雷击】造成的伤害+1。"],
-        "nightmare_yuanSuLunZhuan": ["【元素轮转】", "回合开始时，+1【元素】。"],
-        "nightmare_touLiangHuanZhu": ["【飞龙探云】", "【偷天换日】会同时转移1<span class='lan'>【水晶】</span>。"],
-        "nightmare_qiangYunJiaShen": ["【强运加身】", "发动【强运】时，选择1名队友+1<span style=\"color:#E02B17\">【宝石】</span>。"],
-        "nightmare_yiBingZiSheng": ["【疫病滋生】", "回合结束时，+1【治疗】。"],
-        "nightmare_bingYuanChongZu": ["【病原重组】", "【瘟疫】与【剧毒新星】不再以我方角色为目标。"],
-        "nightmare_zuiNieJiaShen": ["【罪孽加深】", "因承受伤害获得【审判】时，额外+1【审判】。"],
-        "nightmare_zuiZhongCaiJue": ["【最终裁决】", "回合开始时，你受到1点法术伤害；发动【末日审判】时，弃置2张牌。"],
-        "nightmare_shenShengDiaoDu": ["【神圣调度】", "回合开始时，你+1【治疗】，然后将自己的1【治疗】转移给1名己方角色。"],
-        "nightmare_shenShengDaiChang": ["【神圣代偿】", "其他我方角色将承受伤害时，移除你的1【治疗】，令该伤害-1。"],
-        "nightmare_shenQi": ["【神启】", "游戏开始时，+1<span style=\"color:#E02B17\">【宝石】</span>。"],
-        "nightmare_qianChengXinYang": ["【虔诚信仰】", "进入【祈祷形态】时，立即获得3个【祈祷符文】；回合开始时，你+1【祈祷符文】。"],
-        "nightmare_wanJuanGuiYi": ["【万卷归一】", "【魔道法典】造成的法术伤害额外+1。"],
-        "nightmare_jinJiFaDian": ["【禁忌法典】", "你造成大于3点的伤害后，+1<span style=\"color:#E02B17\">【宝石】</span>。"],
-        "nightmare_wanFuGuiZong": ["【万符归宗】", "【雷鸣】造成的伤害+1。"],
-        "nightmare_fuZhenLunZhuan": ["【符阵轮转】", "发动【念咒】时，+1<span class='lan'>【水晶】</span>。"],
-        "nightmare_jianYiBuJue": ["【剑意不绝】", "回合开始时，+1<span class='lan'>【水晶】</span>；攻击命中时，+1【剑气】。"],
-        "nightmare_wanJianChenFu": ["【万剑臣服】", "发动【剑气斩】时，可以弃置与本次伤害数相同数量的手牌。"],
-        "nightmare_douQiFeiTeng": ["【斗气沸腾】", "攻击命中后，+1【斗气】。"],
-        "nightmare_wuJi": ["【武极】", "【百式幻龙拳】不再消耗【斗气】。"],
-        "nightmare_yingXiongBenNeng": ["【英雄本能】", "游戏开始时，你+1<span style=\"color:#E02B17\">【宝石】</span>；回合开始时，你随机+1【怒气】或【知性】。"],
-        "nightmare_buMieYongZhe": ["【不灭勇者】", "处于【精疲力尽】状态时，手牌上限提高至5。"],
-        "nightmare_hunSeDiaoLv": ["【魂色调律】", "回合开始时，可以将最多2点已有【灵魂】转换颜色。"],
-        "nightmare_wangHunHuiXiang": ["【亡魂回响】", "发动【灵魂吞噬】时，额外获得1点【蓝色灵魂】。"],
-        "nightmare_xueQiZhuZai": ["【血契主宰】", "转移【同生共死】的目标时，自身不再受到伤害。"],
-        "nightmare_xianXueZhiPei": ["【鲜血支配】", "【流血状态】下，你受到的伤害-1。"],
-        "nightmare_dieMengRanSe": ["【蝶梦染色】", "回合开始时，将牌堆顶3张牌作为【茧】。"],
-        "nightmare_diaoLingZhiMeng": ["【凋零之梦】", "发动【凋零】时，你受到的伤害-1。"],
-        "nightmare_kaiXuanZhiGe": ["【凯旋之歌】", "你的【治疗】上限+2。"],
-        "nightmare_shengLiZhuiJi": ["【胜利追击】", "通过【神圣追击】获得的额外攻击命中后，+1【治疗】。"],
-        "nightmare_guoZaiDanCang": ["【过载弹仓】", "你的手牌上限+2；游戏开始时，你+3<span style=\"color:#E02B17\">【宝石】</span>。"],
-        "nightmare_ziDongZhuangTian": ["【自动装填】", "回合开始时，将牌堆顶3张牌面朝下放置为【充能】。"],
-        "nightmare_xianXueYongRan": ["【鲜血永燃】", "因【热血沸腾】避免己方士气下降后，获得1【治疗】或1【血印】。"],
-        "nightmare_xianXueHuiXiang": ["【鲜血回响】", "退出【热血沸腾】状态时，我方士气+1。"],
-        "nightmare_wenZhangHuiLu": ["【纹章回路】", "【战纹碎击】与【魔纹融合】造成的伤害+1。"],
-        "nightmare_chaoPinGaiZao": ["【超频改造】", "发动【符文改造】时，将手牌补至上限。"],
-        "nightmare_qiangZhiChongYing": ["【强制充盈】", "所有己方队友弃置的牌均视为雷系牌。"],
-        "nightmare_qiHeiZengFu": ["【漆黑增幅】", "你命中手牌数小于3的目标时，伤害+4。"],
-        "nightmare_cangYanZhuanSheng": ["【苍炎转生】", "获得【重生】时，我方士气+1。"],
-        "nightmare_buMieCangYan": ["【不灭苍炎】", "受到伤害导致己方士气下降时，此次士气下降值-1，最少为1。"],
-        "nightmare_yongHengXuanLv": ["【永恒旋律】", "【激昂狂想曲】与【胜利交响诗】的效果不再选择，而是依次发动。"],
-        "nightmare_jueDuiYinGan": ["【绝对音感】", "【禁忌诗篇】对自己造成的伤害减少为1点。"],
-        "nightmare_wuSeShenJian": ["【五色神箭】", "【元素射击】造成的伤害+1。"],
-        "nightmare_senZhiZhuFu": ["【森之祝福】", "队友提炼时，你+1<span style=\"color:#E02B17\">【宝石】</span>。"],
-        "nightmare_shuangHunGongMing": ["【双魂共鸣】", "【鬼火】上限+2；发动【黑暗祭礼】后，保留2【鬼火】。"],
-        "nightmare_shiShenHuZhu": ["【式神护主】", "【式神咒束】不再移除<span style=\"color:#E02B17\">【宝石】</span>和<span class='lan'>【水晶】</span>。"],
-        "nightmare_xueSeKeWang": ["【血色渴望】", "你的【鲜血】大于1时，造成的伤害+1。"],
-        "nightmare_xianXueHuiLiu": ["【鲜血回流】", "回合开始时，+2【鲜血】。"],
-        "nightmare_yueShiSheMian": ["【月蚀赦免】", "进入【暗月形态】后首次移除【暗月】时，不触发本次【暗月诅咒】造成的己方士气下降；若【暗月】因此清零，仍【重置】并脱离【暗月形态】。"],
-        "nightmare_yueZhiLunZhuan": ["【月之轮转】", "我方士气下降时，目标角色+1【治疗】。"],
-        "nightmare_ziDongQiDao": ["【自动祈祷】", "回合开始时，你+1<span style=\"color:#E02B17\">【宝石】</span>。"],
-        "nightmare_shengHuangShenYu": ["【圣煌神谕】", "取消【圣煌辉光炮】的基础【信仰】消耗。"],
-        "nightmare_shouLieBenNeng": ["【狩猎本能】", "回合开始时，若处于【普通形态】，进入【御魂流居合形态】；然后+2【兽魂】。"],
-        "nightmare_jueJingShouLie": ["【绝境狩猎】", "【逆反居合斩】强制命中，并移除命中目标1颗星石。"]
+        "nightmare_yuFengErXing": ["【御风而行】", "（你的回合开始时）你+1【水晶】。", "被动"],
+        "nightmare_kuangFengZhouYu": ["【狂风骤雨】", "（本回合你的攻击每命中1次）后续主动攻击伤害+1。", "被动"],
+        "nightmare_xueZhiKeWang": ["【血之渴望】", "你的主动攻击同时附带【血影狂刀】与【血腥咆哮】的效果。", "被动"],
+        "nightmare_shiXueKuangHua": ["【嗜血狂化】", "（你的主动攻击命中后，移除我方【战绩区】的1【宝石】）本次攻击伤害+1。<br>（若你的手牌数大于3）本次攻击伤害再+1。", "响应"],
+        "nightmare_yingYan": ["【鹰眼】", "【贯穿射击】造成的法术伤害+1。", "响应"],
+        "nightmare_zhiMingJuJi": ["【致命狙击】", "【狙击】改为令目标将手牌补至7张。", "被动"],
+        "nightmare_wanXiangFengYin": ["【万象封印】", "你可以将法术牌当作该系别的【X之封印】使用。", "响应"],
+        "nightmare_wuXingJinJue": ["【五行禁绝】", "你的5种【X之封印】造成的法术伤害均改为4点。", "被动"],
+        "nightmare_anYingChuBei": ["【暗影储备】", "（计算【潜行】的攻击伤害加成时）你的能量数至少视为2。", "被动"],
+        "nightmare_shuiYingWuHen": ["【水影无痕】", "（【水影】结算后）你可以额外弃置1张非水系手牌【展示】。", "响应"],
+        "nightmare_shenEn": ["【神恩】", "（你的回合开始时）选择1名我方角色，令其+1【治疗】。", "被动"],
+        "nightmare_shenShengLingYu": ["【神圣领域】", "（我方角色在伤害结算中失去【治疗】后）于该次伤害结算结束时，选择另一名【治疗】未满的我方角色，令其+1【治疗】。", "被动"],
+        "nightmare_shouHuZhiYi": ["【守护之翼】", "（我方角色承受实际伤害后，若其面前没有【圣盾】）从牌堆取1张【圣盾】放在其面前。", "被动"],
+        "nightmare_tianShiJiangLin": ["【天使降临】", "（我方角色的【圣盾】触发时）该角色+1【治疗】。<br>（若其【治疗】已满）改为你+1【治疗】。", "被动"],
+        "nightmare_moLiXunHuan": ["【魔力循环】", "（你的回合结束时，若你的手牌数大于4）你弃置2张牌。", "被动"],
+        "nightmare_wuXianMoLi": ["【无限魔力】", "（你造成实际法术伤害后）你+1【宝石】。", "被动"],
+        "nightmare_anYingTunShi": ["【暗影吞噬】", "【暗影凝聚】对你自身不造成法术伤害。", "被动"],
+        "nightmare_xiuLuoBuMie": ["【修罗不灭】", "【修罗连斩】使用的攻击牌不再有系别要求，且伤害+2。", "被动"],
+        "nightmare_shengQiangLueDuo": ["【圣枪掠夺】", "（你的回合开始时，若你的【治疗】未满，且其他角色拥有【治疗】）选择其中1名其他角色，将其1点【治疗】转移给你。", "响应"],
+        "nightmare_shenShengWuZhuang": ["【神圣武装】", "（发动【天枪】或【地枪】时）移除的【治疗】数-1。", "被动"],
+        "nightmare_yuanSuGongMing": ["【元素共鸣】", "【陨石】【冰冻】【火球】【风刃】【雷击】造成的伤害+1。", "响应"],
+        "nightmare_yuanSuLunZhuan": ["【元素轮转】", "（你的回合开始时）你+1【元素】。", "被动"],
+        "nightmare_touLiangHuanZhu": ["【飞龙探云】", "（【偷天换日】偷取成功后，若对方【战绩区】有【水晶】）将其中1【水晶】转移到我方【战绩区】。", "被动"],
+        "nightmare_qiangYunJiaShen": ["【强运加身】", "（发动【强运】时）选择1名仍有能量空位的队友，令其+1【宝石】。", "被动"],
+        "nightmare_yiBingZiSheng": ["【疫病滋生】", "（你的回合结束时）你+1【治疗】。", "被动"],
+        "nightmare_bingYuanChongZu": ["【病原重组】", "【瘟疫】与【剧毒新星】不再以我方角色为目标。", "被动"],
+        "nightmare_zuiNieJiaShen": ["【罪孽加深】", "（你因承受伤害获得【审判】时）你额外+1【审判】。", "被动"],
+        "nightmare_zuiZhongCaiJue": ["【最终裁决】", "（你的回合开始时，若你的手牌数至少为1）你受到1点法术伤害。<br>（【末日审判】结算后）你弃置2张牌；若只剩1张，则弃置该牌。", "被动"],
+        "nightmare_shenShengDiaoDu": ["【神圣调度】", "（你的回合开始时，若有【治疗】未满的队友）你+1【治疗】，将自己的1点【治疗】转移给其中1名队友。", "响应"],
+        "nightmare_shenShengDaiChang": ["【神圣代偿】", "（队友即将承受伤害时，移除你的1点【治疗】）该次伤害-1。", "响应"],
+        "nightmare_shenQi": ["【神启】", "（游戏开始时）你+1【宝石】。", "被动"],
+        "nightmare_qianChengXinYang": ["【虔诚信仰】", "（进入【祈祷形态】时）你+3【祈祷符文】。<br>（你的回合开始时）你+1【祈祷符文】。", "被动"],
+        "nightmare_wanJuanGuiYi": ["【万卷归一】", "【魔道法典】造成的法术伤害额外+1。", "被动"],
+        "nightmare_jinJiFaDian": ["【禁忌法典】", "（你造成大于3点的实际伤害后）你+1【宝石】。", "被动"],
+        "nightmare_wanFuGuiZong": ["【万符归宗】", "【雷鸣】造成的伤害+1。", "被动"],
+        "nightmare_fuZhenLunZhuan": ["【符阵轮转】", "（发动【念咒】时）你+1【水晶】。", "被动"],
+        "nightmare_jianYiBuJue": ["【剑意不绝】", "（你的回合开始时）你+1【水晶】。<br>（你的攻击命中时）你+1【剑气】。", "被动"],
+        "nightmare_wanJianChenFu": ["【万剑臣服】", "（发动【剑气斩】时）你可以弃置与该技能法术伤害值等量的牌。", "响应"],
+        "nightmare_douQiFeiTeng": ["【斗气沸腾】", "（你的攻击命中后）你+1【斗气】。", "被动"],
+        "nightmare_wuJi": ["【武极】", "【百式幻龙拳】不再消耗【斗气】。", "被动"],
+        "nightmare_yingXiongBenNeng": ["【英雄本能】", "（游戏开始时）你+1【宝石】。<br>（你的回合开始时）你随机+1【怒气】或【知性】。", "被动"],
+        "nightmare_buMieYongZhe": ["【不灭勇者】", "（你处于【精疲力尽】状态时）你的手牌上限至少为5。", "被动"],
+        "nightmare_hunSeDiaoLv": ["【魂色调律】", "（你的回合开始时）你可以将数量较多的1种【灵魂】转换为另一种，最多转换2点。两种数量相同时，从【黄色灵魂】转换。", "响应"],
+        "nightmare_wangHunHuiXiang": ["【亡魂回响】", "（我方士气下降，触发【灵魂吞噬】时）你额外+1【蓝色灵魂】。", "被动"],
+        "nightmare_xueQiZhuZai": ["【血契主宰】", "（你转移【同生共死】的目标时）该效果对你自身不造成伤害。", "被动"],
+        "nightmare_xianXueZhiPei": ["【鲜血支配】", "（你处于【流血状态】时）你承受的伤害-1。", "被动"],
+        "nightmare_dieMengRanSe": ["【蝶梦染色】", "（你的回合开始时）将牌堆顶3张牌作为【茧】。", "响应"],
+        "nightmare_diaoLingZhiMeng": ["【凋零之梦】", "（发动【凋零】时）对你自身造成的伤害-1。", "被动"],
+        "nightmare_kaiXuanZhiGe": ["【凯旋之歌】", "你的【治疗】上限+2。", "被动"],
+        "nightmare_shengLiZhuiJi": ["【胜利追击】", "（【神圣追击】提供的额外攻击命中后）你+1【治疗】。", "被动"],
+        "nightmare_guoZaiDanCang": ["【过载弹仓】", "你的手牌上限+2。<br>（游戏开始时）你+3【宝石】。", "被动"],
+        "nightmare_ziDongZhuangTian": ["【自动装填】", "（你的回合开始时）将牌堆顶3张牌面朝下放在你面前，作为【充能】。", "被动"],
+        "nightmare_xianXueYongRan": ["【鲜血永燃】", "（你处于【热血沸腾】状态，承受实际伤害且未使我方士气下降后）选择一项：<br>· 你+1【治疗】。<br>· 你+1【血印】。", "被动"],
+        "nightmare_xianXueHuiXiang": ["【鲜血回响】", "（退出【热血沸腾】状态时）我方士气+1。", "被动"],
+        "nightmare_wenZhangHuiLu": ["【纹章回路】", "【战纹碎击】与【魔纹融合】造成的伤害+1。", "被动"],
+        "nightmare_chaoPinGaiZao": ["【超频改造】", "（发动【符文改造】时）你将手牌补至上限。", "被动"],
+        "nightmare_qiangZhiChongYing": ["【强制充盈】", "（队友弃置既非法术牌也非雷系的牌后）每有1张此类牌，为【充盈】的攻击增伤额外计数1次。", "被动"],
+        "nightmare_qiHeiZengFu": ["【漆黑增幅】", "（你的攻击命中手牌数小于3的目标时）本次攻击伤害+4。", "被动"],
+        "nightmare_cangYanZhuanSheng": ["【苍炎转生】", "（你获得【重生】时）我方士气+1。", "被动"],
+        "nightmare_buMieCangYan": ["【不灭苍炎】", "（你承受伤害导致我方士气下降时）此次士气下降值-1，最少为1。", "被动"],
+        "nightmare_yongHengXuanLv": ["【永恒旋律】", "【激昂狂想曲】与【胜利交响诗】依次结算各选项。", "被动"],
+        "nightmare_jueDuiYinGan": ["【绝对音感】", "【禁忌诗篇】对你自身造成的伤害改为1点。", "被动"],
+        "nightmare_wuSeShenJian": ["【五色神箭】", "【元素射击】造成的伤害+1。", "被动"],
+        "nightmare_senZhiZhuFu": ["【森之祝福】", "（队友提炼时）你+1【宝石】。", "被动"],
+        "nightmare_shuangHunGongMing": ["【双魂共鸣】", "你的【鬼火】上限+2。<br>（【黑暗祭礼】结算后）你+2【鬼火】。", "被动"],
+        "nightmare_shiShenHuZhu": ["【式神护主】", "【式神咒束】不再移除【宝石】和【水晶】。", "被动"],
+        "nightmare_xueSeKeWang": ["【血色渴望】", "（你的【鲜血】数大于1时）你造成的伤害+1。", "被动"],
+        "nightmare_xianXueHuiLiu": ["【鲜血回流】", "（你的回合开始时）你+2【鲜血】。", "被动"],
+        "nightmare_yueShiSheMian": ["【月蚀赦免】", "（你进入【暗月形态】后首次移除【暗月】时）本次【暗月诅咒】不使我方士气下降。若【暗月】因此清零，你仍【重置】并退出【暗月形态】。", "被动"],
+        "nightmare_yueZhiLunZhuan": ["【月之轮转】", "（我方士气下降后）选择1名【治疗】未满的角色，令其+1【治疗】。", "被动"],
+        "nightmare_ziDongQiDao": ["【自动祈祷】", "（你的回合开始时）你+1【宝石】。", "响应"],
+        "nightmare_shengHuangShenYu": ["【圣煌神谕】", "取消【圣煌辉光炮】的基础【信仰】消耗。", "被动"],
+        "nightmare_shouLieBenNeng": ["【狩猎本能】", "（你的回合开始时）若你处于【普通形态】，进入【御魂流居合形态】；你+2【兽魂】。", "被动"],
+        "nightmare_jueJingShouLie": ["【绝境狩猎】", "【逆反居合斩】强制命中。<br>（命中时）从目标的【能量区】移除1颗星石。", "被动"]
     };
 
     // 第二批噩梦人机（38-48）。元数据在角色包尚未载入时也会同步给联机客户端。
     Object.assign(nightmareDisplayMetadata, {
-        nightmare_shenEnManYi: ["【神恩满溢】", "回合开始时，你+1【治疗】；队友获得【治疗】后，你+1【治疗】。"],
-        nightmare_shengYinChiLing: ["【圣印敕令】", "你的【圣印】溢出时，你+1<span class='lan'>【水晶】</span>。"],
-        nightmare_shenShengBiHuLing: ["【神圣庇护令】", "发动【庇护领域】时，所需移除的【治疗】-2。"],
-        nightmare_yiDuanWuZui: ["【异端无罪】", "我方士气将下降时，移除【异端裁决所】等量【治疗】，防止此次士气下降。"],
-        nightmare_yongHengShengHuang: ["【永恒圣煌】", "发动【圣煌降临】无需支付消耗。"],
-        nightmare_shengHuangShenYu2: ["【圣煌神谕】", "【圣煌辉光炮】与【圣煌余晖】不再支付基础【信仰】消耗。"],
-        nightmare_xingHenCanXiang: ["【星痕残响】", "你受到的伤害-X，X为你的【律法】数。"],
-        nightmare_mingDingXingTu: ["【命定星图】", "你的【卢恩】上限+6；【卢恩】增加后，将牌堆顶1张牌作为【卢恩】。"],
-        nightmare_shangZhiShiKong: ["【熵值失控】", "游戏开始时+3<span class='lan'>【水晶】</span>；发动【魔力熵增】后+1<span class='lan'>【水晶】</span>。"],
-        nightmare_zhanFaYanSuan: ["【战法演算】", "【攻击行动】结束后+1【法术行动】；【法术行动】结束后+1【攻击行动】。"],
-        nightmare_lieWuShenXun: ["【猎巫审讯】", "【狩魔刺】对应的攻击强制命中；造成伤害后，目标将手牌补至上限。"],
-        nightmare_lieWuChuXing: ["【猎巫处刑】", "发动【灌银毒刃】后，额外转移目标1颗星石。"],
-        nightmare_wuJianFengXue: ["【无间风穴】", "【影之穴】与【影缝】额外移除目标1颗星石。"],
-        nightmare_qianYingYiXing: ["【千影易形】", "你的【糸】增加时，选择一项：目标队友弃置1张牌；或目标队友+1【治疗】。"],
-        nightmare_keQianYuXi: ["【课前预习】", "回合开始时，若手牌数大于3，弃置3张手牌。"],
-        nightmare_daXiaoJieTeQuan: ["【大小姐特权】", "其他队友提炼时，你+1<span class='lan'>【水晶】</span>；【魔法入门】伤害+1。"],
-        nightmare_shenShiKeYin: ["【神蚀刻印】", "手牌上限+2；回合结束时，若【魔刃】或【异刃】不在场上，将其加入手牌。"],
-        nightmare_zhuShenJieMie: ["【诸神皆灭】", "使用【魔刃】或【异刃】发动的攻击不能被响应。"],
-        nightmare_eYiManYing: ["【恶意满盈】", "你的攻击令对方士气下降后，我方士气+X。"],
-        nightmare_shenQiLingYu: ["【神弃领域】", "狂戾形态下，受到伤害令我方士气下降后，对方士气-X。"],
-        nightmare_wanXiangJieJie: ["【万象结界】", "我方角色发动与【结界】系别相同的攻击时，伤害额外+1。"],
-        nightmare_huangShenGongMing: ["【荒神共鸣】", "【伏魔境】造成的伤害+1。"]
+        nightmare_shenEnManYi: ["【神恩满溢】", "（你的回合开始时）你+1【治疗】。<br>（队友获得【治疗】后）你+1【治疗】。", "被动"],
+        nightmare_shengYinChiLing: ["【圣印敕令】", "（你的【圣印】溢出时）你+1【水晶】。", "被动"],
+        nightmare_shenShengBiHuLing: ["【神圣庇护令】", "（我方角色受到伤害时，移除【异端裁决所】的1点【治疗】）该次伤害-1，你+1【裁决】。", "被动"],
+        nightmare_yiDuanWuZui: ["【异端无罪】", "（我方士气即将下降时，移除【异端裁决所】的X点【治疗】，X为此次士气下降数）防止此次士气下降。", "被动"],
+        nightmare_yongHengShengHuang: ["【永恒圣煌】", "发动【圣煌降临】无需支付消耗。", "被动"],
+        nightmare_shengHuangShenYu2: ["【圣煌神谕】", "【圣煌辉光炮】与【圣煌余晖】不再支付基础【信仰】消耗。", "被动"],
+        nightmare_xingHenCanXiang: ["【星痕残响】", "你承受的伤害-X，X为你持有的【繁星】【影月】【蚀日】的种数。", "被动"],
+        nightmare_mingDingXingTu: ["【命定星图】", "你的【卢恩】上限+6。<br>（你的【卢恩】增加后）额外将牌堆顶1张牌作为【卢恩】。", "被动"],
+        nightmare_shangZhiShiKong: ["【熵值失控】", "（游戏开始时）你+3【水晶】。<br>（【魔力熵增】结算后）你+1【水晶】。", "被动"],
+        nightmare_zhanFaYanSuan: ["【战法演算】", "（你的【攻击行动】结束后）你+1【法术行动】。<br>（你的【法术行动】结束后）你+1【攻击行动】。", "被动"],
+        nightmare_lieWuShenXun: ["【猎巫审讯】", "（你主动攻击时，若目标有1至3张手牌，且你的【魔力瓶】少于4张）本次攻击强制命中；攻击结算结束后，目标将手牌补至上限。", "被动"],
+        nightmare_lieWuChuXing: ["【猎巫处刑】", "（【灌银毒刃】结算后）从目标的【能量区】将1颗星石转移至你的【能量区】，优先转移【宝石】。", "被动"],
+        nightmare_wuJianFengXue: ["【无间风穴】", "【影之穴】与【影缝】额外从目标的【能量区】移除1颗星石，优先移除【宝石】。", "被动"],
+        nightmare_qianYingYiXing: ["【千影易形】", "（你的【糸】增加时）选择一项：<br>· 令1名有牌可弃的队友弃置1张牌。<br>· 令1名【治疗】未满的队友+1【治疗】。", "被动"],
+        nightmare_keQianYuXi: ["【课前预习】", "（你的回合开始时，若你的手牌数大于3）你弃置3张牌。", "被动"],
+        nightmare_daXiaoJieTeQuan: ["【大小姐特权】", "（队友提炼时）你+1【水晶】。<br>【魔法入门】造成的法术伤害+1。", "被动"],
+        nightmare_shenShiKeYin: ["【神蚀刻印】", "你的手牌上限+2。<br>（你的回合结束时，若【魔刃】或【异刃】不在场上）将对应的牌加入你的手牌。", "被动"],
+        nightmare_zhuShenJieMie: ["【诸神皆灭】", "你以【魔刃】或【异刃】发动的攻击无法应战。", "被动"],
+        nightmare_eYiManYing: ["【恶意满盈】", "（你的攻击使对方士气下降后）我方士气+X，X为此次士气下降数。", "被动"],
+        nightmare_shenQiLingYu: ["【神弃领域】", "（你处于【狂戾形态】，承受伤害导致我方士气下降后）对方士气-X，X为此次士气下降数。", "被动"],
+        nightmare_wanXiangJieJie: ["【万象结界】", "（我方角色发动与【结界】同系的攻击时）本次攻击伤害额外+1。", "被动"],
+        nightmare_huangShenGongMing: ["【荒神共鸣】", "【伏魔境】造成的伤害+1。", "被动"]
     });
 
     Object.assign(nightmareDisplayMetadata, {
-        nightmare_miShuHuiXiang: ["【秘术回响】", "发动【言灵术】后，+1【法术行动】。"],
-        nightmare_wanYanTongXiao: ["【万言通晓】", "发动【真言术】后，+1<span class='lan'>【水晶】</span>。"],
-        nightmare_shuangMianZhiZheng: ["【双面执政】", "【银制子弹】和【圣遗物】上限+2；回合开始时，选择其中1种+1。"],
-        nightmare_shengLvTeShe: ["【圣律特赦】", "发动【罪断豁免】后，目标对手受到1点法术伤害。"],
-        nightmare_shiLiaoXuBian: ["【史料续编】", "回合开始时，若手牌中没有【史书】，弃置1张牌并将【史书】加入手牌。"],
-        nightmare_liShiChongYan: ["【历史重演】", "发动【秘境万象】后，+1【法术行动】。"],
-        nightmare_shenYiYinLu: ["【神意引路】", "将【路标】转移给对手后，对其造成2点法术伤害。"],
-        nightmare_shiJieBuDao: ["【世界布道】", "将【路标】转移给队友后，令其+1<span style=\"color:#E02B17\">【宝石】</span>。"],
-        nightmare_moRiQiShi: ["【末日启示】", "手牌上限+2；发动【放逐】后+1<span class='lan'>【水晶】</span>。"],
-        nightmare_yuYanBianZuan: ["【预言编纂】", "【天雷劫火】与【地裂波涛】最终摸4张牌并造成4点法术伤害。"],
-        nightmare_wuDiWeiDai: ["【无底胃袋】", "回合开始时弃置1张手牌，将【魔弹】加入手牌。"],
-        nightmare_heiDongXiaoHua: ["【黑洞消化】", "发动【食欲的黑洞】后弃置2张手牌。"],
-        nightmare_wanNengDanCang: ["【万能弹仓】", "发动【元素射击】时，额外弃置1张手牌，触发该牌系别对应的效果。"],
-        nightmare_zhanShuHuanDan: ["【战术换弹】", "攻击命中后，将1张手牌面朝下放置为【子弹】。"],
-        nightmare_yiXiangLianZhan: ["【臆想连斩】", "【臆想剑】令目标弃置攻击牌时伤害+2；弃置法术牌时+1【攻击行动】。"],
-        nightmare_moNvJianYu: ["【魔女剑域】", "你的回合内每发动1次主动攻击，后续主动攻击伤害+1。"],
-        nightmare_jieRiLiZhuang: ["【节日礼装】", "回合开始时弃置1张手牌，随机将【圣光】【圣盾】【魔弹】【虚弱】【中毒】之一加入手牌。"],
-        nightmare_shengDanJiaBan: ["【圣诞加班】", "【魔爆冲击】造成实际伤害后，+1【法术行动】。"],
-        nightmare_maDaMaDa: ["【马达马达】", "【喧哗上等】第一次遭到阻止时，忽略该阻止。"],
-        nightmare_moYiQiDuo: ["【莫一启多】", "【喧哗上等】移除3张牌后，+1【攻击行动】。"]
+        nightmare_miShuHuiXiang: ["【秘术回响】", "（【言灵术】结算后）你+1【法术行动】。", "被动"],
+        nightmare_wanYanTongXiao: ["【万言通晓】", "（【真言术】结算后）你+1【水晶】。", "被动"],
+        nightmare_shuangMianZhiZheng: ["【双面执政】", "你的【银制子弹】与【圣遗物】上限各+2。<br>（你的回合开始时）选择1种未满的指示物，你额外获得1个该指示物。", "被动"],
+        nightmare_shengLvTeShe: ["【圣律特赦】", "（【罪断豁免】结算后）对目标对手造成1点法术伤害。", "被动"],
+        nightmare_shiLiaoXuBian: ["【史料续编】", "（你的回合开始时，若手牌中没有【史书】，弃置1张牌）将【史书】加入你的手牌。", "被动"],
+        nightmare_liShiChongYan: ["【历史重演】", "（【秘境万象】结算后）你+1【法术行动】。", "被动"],
+        nightmare_shenYiYinLu: ["【神意引路】", "（你的【路标】转移给对手时）对其造成2点法术伤害。", "被动"],
+        nightmare_shiJieBuDao: ["【世界布道】", "（你的【路标】转移给队友时）令其+1【宝石】。", "被动"],
+        nightmare_moRiQiShi: ["【末日启示】", "你的手牌上限+2。<br>（【放逐】结算后）你+1【水晶】。", "被动"],
+        nightmare_yuYanBianZuan: ["【预言编纂】", "【天雷劫火】与【地裂波涛】最终摸4张牌并造成4点法术伤害。", "被动"],
+        nightmare_wuDiWeiDai: ["【无底胃袋】", "（你的回合开始时，弃置1张牌）将1张【魔弹】加入你的手牌。", "被动"],
+        nightmare_heiDongXiaoHua: ["【黑洞消化】", "（【食欲的黑洞】结算后）你弃置2张牌。", "被动"],
+        nightmare_wanNengDanCang: ["【万能弹仓】", "（【元素射击】结算后，额外弃置1张牌【展示】）追加该牌系别的效果：<br>· 火系：本次攻击伤害+1。<br>· 雷系：本次攻击无法应战。<br>· 水系：（本次攻击命中时）选择1名角色，令其+1【治疗】。<br>· 地系：（本次攻击命中时）对1名目标角色造成1点法术伤害。<br>· 风系：（本次攻击结束后）你+1【攻击行动】。<br>· 光系或暗系：从上述5项中选择1项结算。", "被动"],
+        nightmare_zhanShuHuanDan: ["【战术换弹】", "（你的主动攻击命中后）将1张手牌面朝下放在你面前，作为【子弹】。", "被动"],
+        nightmare_yiXiangLianZhan: ["【臆想连斩】", "（【臆想剑】的目标弃置攻击牌时）本次攻击伤害+2。<br>（目标弃置法术牌时）你+1【攻击行动】。", "被动"],
+        nightmare_moNvJianYu: ["【魔女剑域】", "你的回合内每发动1次主动攻击，后续主动攻击伤害+1。", "被动"],
+        nightmare_jieRiLiZhuang: ["【节日礼装】", "（你的回合开始时，弃置1张牌）随机将1张【圣光】【圣盾】【魔弹】【虚弱】或【中毒】加入你的手牌。", "被动"],
+        nightmare_shengDanJiaBan: ["【圣诞加班】", "（【魔爆冲击】造成实际伤害后）你+1【法术行动】。", "被动"],
+        nightmare_maDaMaDa: ["【马达马达】", "（【喧哗上等】首次翻到原本会令你停止移除牌堆顶牌的牌时）忽略此次停止条件。", "被动"],
+        nightmare_moYiQiDuo: ["【莫一启多】", "（【喧哗上等】结算后，若该技能移除了3张牌）你+1【攻击行动】。", "被动"]
     });
 
     Object.assign(nightmareDisplayMetadata, {
-        nightmare_yiBenWanLi: ["【一本万利】", "发动【殓金魔法】后，所有队友各+1<span style=\"color:#E02B17\">【宝石】</span>。"],
-        nightmare_wangGuoYiChan: ["【亡国遗产】", "【亡女金库】额外移除所有我方角色的<span style=\"color:#E02B17\">【宝石】</span>，每移除1颗伤害+1。"],
-        nightmare_chaoManSanFen: ["【潮满三分】", "你的【灵涌】上限-2。"],
-        nightmare_haiShenDaiXing: ["【海神代行】", "发动【邪灵退散】后，+1【法术行动】并+1<span class='lan'>【水晶】</span>。"],
-        nightmare_woYaoYanPai: ["【我要验牌】", "回合开始时，若手牌中没有元素师独有牌，弃置全部手牌并摸等量牌。"],
-        nightmare_yuanZiHuanCun: ["【元子缓存】", "获得【元子】时，+1<span style=\"color:#E02B17\">【宝石】</span>。"],
-        nightmare_fuBiHuiShou: ["【伏笔回收】", "【神秘伏笔】的效果额外结算1次。"],
-        nightmare_trickAndTreat: ["【Trick AND Treat】", "发动【Trick or Treat】时，所有对手受到2点伤害。"],
-        nightmare_jueDuiYinGan2: ["【绝对音感】", "【新乐章】第二个音符的效果改为三倍。"],
-        nightmare_jiXingGaiPu: ["【即兴改谱】", "发动【新乐章】期间，队友受到伤害后，我方士气+X。"],
-        nightmare_huShenJiangLin: ["【狐神降临】", "攻击命中后执行1次【念咒】，其放置牌改为地系。"],
-        nightmare_huShenDaiChang: ["【狐神代偿】", "发动【念咒】时，目标队友弃置1张牌，然后+1【治疗】。"],
-        nightmare_eShanBiJi: ["【恶善必计】", "队友造成伤害后，将1张手牌放置到【天平】左侧或右侧。"],
-        nightmare_wuZhengZhongShen: ["【五证终审】", "你的【罪】溢出时，对方士气-1。"],
-        nightmare_rangBieRenGan: ["【让别人干】", "队友主动攻击命中后，你+1<span style=\"color:#E02B17\">【宝石】</span>。"],
-        nightmare_gaoZhiLiangShuiMian: ["【高质量睡眠】", "队友受到伤害后，你弃置1张手牌。"],
-        nightmare_zongYouRenZhiDeJiDu: ["【总有人值得忌妒】", "回合开始时，若对方持有【暗灭】或【圣光】，弃置1张牌并转移其中1张。"],
-        nightmare_suanYiShangTou: ["【酸意上头】", "【暗灭】伤害+2；使用【圣光】后我方士气+1。"],
-        nightmare_jianShengJiCheng: ["【剑圣继承】", "发动【风之剑】后，+1<span class='lan'>【水晶】</span>。"],
-        nightmare_shiYanBiDa: ["【誓言必达】", "由【剑残影】增加的【攻击行动】强制命中且伤害+1。"],
-        nightmare_shenFengJiaoZhun: ["【神风校准】", "你的主动攻击均视为风系。"],
-        nightmare_wuShiYiDao: ["【午时已到】", "发动【狙击】后，所有对手将手牌补至上限。"]
+        nightmare_yiBenWanLi: ["【一本万利】", "（【殓金魔法】结算后）我方所有角色各+1【宝石】。", "被动"],
+        nightmare_wangGuoYiChan: ["【亡国遗产】", "（发动【亡女的金库】时）额外移除我方所有角色【能量区】的全部【宝石】，每移除1【宝石】，该技能造成的伤害+1。", "被动"],
+        nightmare_chaoManSanFen: ["【潮满三分】", "你的【灵涌】上限-2。", "被动"],
+        nightmare_haiShenDaiXing: ["【海神代行】", "（【邪灵退散】结算后）你+1【法术行动】、+1【水晶】。", "被动"],
+        nightmare_woYaoYanPai: ["【我要验牌】", "（你的回合开始时，若你的手牌中没有元素师独有技对应的牌）你弃置所有手牌，摸等量的牌。", "被动"],
+        nightmare_yuanZiHuanCun: ["【元子缓存】", "（你获得【元子】时）你+1【宝石】。", "被动"],
+        nightmare_fuBiHuiShou: ["【伏笔回收】", "【神秘伏笔】的效果额外结算1次。", "被动"],
+        nightmare_trickAndTreat: ["【Trick AND Treat】", "（发动【Trick or Treat】时）对所有对手各造成2点伤害。", "被动"],
+        nightmare_jueDuiYinGan2: ["【绝对音感】", "【新乐章】第二个音符的效果改为三倍。", "被动"],
+        nightmare_jiXingGaiPu: ["【即兴改谱】", "（【新乐章】结算期间，队友承受伤害后）我方士气+X，X为该队友本次承受的伤害值。", "被动"],
+        nightmare_huShenJiangLin: ["【狐神降临】", "（你的主动攻击命中后，若你的【妖力】少于2张）将1张手牌转为地系，面朝下放置为【妖力】。", "被动"],
+        nightmare_huShenDaiChang: ["【狐神代偿】", "（发动【念咒】时）选择1名队友，令其弃置1张牌、+1【治疗】。", "被动"],
+        nightmare_eShanBiJi: ["【恶善必计】", "（队友造成伤害后）将1张手牌置于牌数较少的一侧【天平】。两侧牌数相同时置于【天平·左】。", "被动"],
+        nightmare_wuZhengZhongShen: ["【五证终审】", "（你的【罪】溢出时）对方士气-1。", "被动"],
+        nightmare_rangBieRenGan: ["【让别人干】", "（队友的主动攻击命中后）你+1【宝石】。", "被动"],
+        nightmare_gaoZhiLiangShuiMian: ["【高质量睡眠】", "（队友承受伤害后）你弃置1张牌。", "被动"],
+        nightmare_zongYouRenZhiDeJiDu: ["【总有人值得忌妒】", "（你的回合开始时，若对手手中有【暗灭】或【圣光】，弃置1张牌）将其中1张牌转移给你。", "被动"],
+        nightmare_suanYiShangTou: ["【酸意上头】", "【暗灭】造成的伤害+2。<br>（你使用【圣光】后）我方士气+1。", "被动"],
+        nightmare_jianShengJiCheng: ["【剑圣继承】", "（【风之剑】结算后）你+1【水晶】。", "被动"],
+        nightmare_shiYanBiDa: ["【誓言必达】", "（【剑残影】结算后）你的下次主动攻击强制命中，且攻击伤害+1。", "被动"],
+        nightmare_shenFengJiaoZhun: ["【神风校准】", "你的主动攻击均视为风系。", "被动"],
+        nightmare_wuShiYiDao: ["【午时已到】", "（【狙击】结算后）所有对手将手牌补至上限。", "被动"],
+        nightmare_qianChengHuiXiang: ["【虔诚回响】", "（【神谕】结算后）你+2【虔诚】。", "被动"],
+        nightmare_sheZuiEnDian: ["【赦罪恩典】", "（【赦罪】结算后）你+1【水晶】。", "被动"],
+        nightmare_mengZhaoHuiXiang: ["【梦兆回响】", "（【扭曲链接】或【入梦】结算后）你+1【水晶】。", "被动"],
+        nightmare_mengJingBiHu: ["【梦境庇护】", "（【极乐梦境】在场时）你的手牌上限+2。", "被动"]
     });
+
+    var poXiaoNightmareMetadata = {
+        nightmare_px_chuanLinZhuiLie: ["【穿林追猎】", "你的风系攻击伤害+1。", "被动"],
+        nightmare_px_fengHuoZhuRi: ["【风火逐日】", "（同一回合内，你首次完成【追风刺】和【逐日箭】各1次的结算后）你+1【水晶】。", "被动"],
+        nightmare_px_tianMaLingKong: ["【天马凌空】", "（发动【坠星】的攻击未命中时）你+1【攻击行动】。", "被动"],
+        nightmare_px_zhongTa: ["【重踏】", "（你造成实际伤害后）你+1【治疗】。", "被动"],
+        nightmare_px_canYingZhuiSha: ["【残影追杀】", "（你在自己回合内的第1次主动攻击未命中时）本回合下次主动攻击无法应战。", "被动"],
+        nightmare_px_suiGuLianJi: ["【碎骨连击】", "（发动【剔骨】后）你+1【宝石】。", "被动"],
+        nightmare_px_shengHuiPuZhao: ["【圣辉普照】", "【圣光闪耀】分配的【治疗】改为5点。", "被动"],
+        nightmare_px_shengTangJiangLin: ["【圣堂降临】", "我方所有角色的【治疗】上限+2。", "被动"],
+        nightmare_px_tanYuHuiShou: ["【贪欲回收】", "（【贪婪之心】的目标弃置【暗灭】或【圣光】后）你获得其中仍在弃牌堆里的牌。", "被动"],
+        nightmare_px_yanMieHeXin: ["【湮灭核心】", "（【万物湮灭】结算后）我方士气+X，X为本次技能造成的对方士气下降数。", "被动"],
+        nightmare_px_leiDiJiaoMing: ["【雷地交鸣】", "（你的回合开始时，若手中没有雷系牌和地系牌）弃置所有手牌，摸等量的牌。", "被动"],
+        nightmare_px_xueYiHuiXiang: ["【血翼回响】", "（发动【嗜血之心】后）你+2【治疗】。", "被动"],
+        nightmare_px_shiShiJingJie: ["【失矢警戒】", "（你的回合内，主动攻击第1次未命中时）你+1【治疗】。", "被动"],
+        nightmare_px_yingYanSuoDing: ["【鹰眼锁定】", "【精准射击】强化的那次主动攻击伤害+1。", "被动"],
+        nightmare_px_zhengJunLing: ["【整军令】", "（发动【议政】后）你与该目标队友各+1【治疗】。", "被动"],
+        nightmare_px_fengLeiXiangJi: ["【风雷相继】", "（发动【疾风骤雨】后）本回合下次风系或雷系主动攻击伤害+1，此增伤可累计。", "被动"],
+        nightmare_px_niLinGuanQiang: ["【逆鳞贯枪】", "【啸天龙枪】对你造成的法术伤害改为1点。", "被动"],
+        nightmare_px_longQiZhengZhen: ["【龙骑整阵】", "【巨龙奔腾】额外+1【攻击行动】或【法术行动】。", "被动"],
+        nightmare_px_kuiJianChaLu: ["【窥见岔路】", "【占卜未来】翻开的【预兆】数+2。", "被动"],
+        nightmare_px_moRiYuYan: ["【末日预言】", "你的攻击伤害+X，X为与该攻击牌同系的【预兆】数量。", "被动"],
+        nightmare_px_jianYingShuangZou: ["【剑影双奏】", "【为剑而生】造成的法术伤害+1。", "被动"],
+        nightmare_px_ruZhenZhiWu: ["【入阵之舞】", "（你的行动阶段开始时）你将手牌补至上限。", "被动"],
+        nightmare_px_poFuYiJi: ["【破釜一击】", "（发动【制约之环】的攻击命中时）本次攻击伤害+1。<br>（该次攻击未命中时）除你承受的4点法术伤害外，再对攻击目标造成4点法术伤害。", "被动"],
+        nightmare_px_yiShenZhuQuan: ["【以身铸拳】", "【舍身之道】的摸牌不会使我方士气下降。", "被动"],
+        nightmare_px_poSuiYuGuang: ["【破祟余光】", "（发动【邪魔消散】后）你+1【治疗】。", "被动"],
+        nightmare_px_jingShiHuiHuan: ["【净世回环】", "（发动【净化大地】后）你+1【法术行动】。", "被动"],
+        nightmare_px_xingMuZheGuang: ["【星幕折光】", "【星辰守护】每弃置1张水系牌，令本次伤害-1。弃牌数不能超过本次伤害值。", "被动"],
+        nightmare_px_keWenXuFa: ["【刻纹续法】", "（【命运雕刻】每次选定目标队友时）令该目标+1【宝石】。两次选中同一名队友时，该队友共+2【宝石】。", "被动"],
+        nightmare_px_canYeZhenHun: ["【残夜镇魂】", "（你的【暗灭】命中时）本次攻击伤害+2，你+1【攻击行动】。", "被动"],
+        nightmare_px_yiXianShiGuang: ["【一线蚀光】", "（你打出【圣光】时）你+1【水晶】。", "被动"],
+        nightmare_px_jinWeiShiYan: ["【近卫誓言】", "【神圣护卫】额外+1【治疗】。", "被动"],
+        nightmare_px_shouShiGuiHuan: ["【守誓归还】", "（发动【绝地反击】的攻击结算后）我方所有角色各+1【治疗】。", "被动"],
+        nightmare_px_shouGeZhouYin: ["【收割咒印】", "（发动【灵魂收割】时）你可以额外指定1名对手，对两名目标分别选择并结算效果。", "被动"],
+        nightmare_px_xuMingZhiFu: ["【续命之缚】", "（【咒缚】结算后）你+1【治疗】，弃置1张牌。", "被动"],
+        nightmare_px_xieMuZheKou: ["【谢幕折扣】", "（【舞台魔术师】结算后）移除对方【战绩区】的X颗星石，优先移除【宝石】。X为本次双方转换的【水晶】总数。", "被动"],
+        nightmare_px_xiZhongCangRen: ["【戏中藏刃】", "【小丑的把戏】造成的法术伤害+1。", "被动"],
+        nightmare_px_wuXingYuJin: ["【无形余烬】", "（你的攻击命中时）你+1【宝石】。", "被动"],
+        nightmare_px_shiHunHuiLiu: ["【噬魂回流】", "（你的一次法术结算后，若该法术对对手造成了实际法术伤害，且未因此使对方士气下降）你+1【法术行动】。", "被动"],
+        nightmare_px_diMaiZaiQi: ["【地脉再起】", "（发动【生生不息】后）本回合仍可发动【破邪斩】。", "被动"],
+        nightmare_px_daDiJiaHu: ["【大地加护】", "【盖亚化身】不会因承受攻击伤害而退出。", "被动"],
+        nightmare_px_longXueNaiShou: ["【龙血耐受】", "（你处于【化龙形态】时）你的手牌上限+2。", "被动"],
+        nightmare_px_chuXingLongLin: ["【初醒龙鳞】", "（游戏开始时）你+2【宝石】。", "被动"],
+        nightmare_px_tongPaoHeSheng: ["【同袍和声】", "（队友因【战争歌谣】弃牌后）该队友+1【治疗】。", "被动"],
+        nightmare_px_buMieFuGe: ["【不灭副歌】", "【英雄战歌】令尚无【希望之歌】的我方角色各获得1张【希望之歌】。", "被动"],
+        nightmare_px_bingJingRenFan: ["【冰晶刃返】", "（【水晶刀墙】移除至少2点【治疗】时）本次法术伤害+1，你+1【水晶】。", "被动"],
+        nightmare_px_shuangHuanHuiNuan: ["【霜环回暖】", "【霜语之环】令我方所有角色各+2【治疗】，无视原条件与上限。超额部分保留至被正常消耗或移除。", "被动"],
+        nightmare_px_longYuQianZou: ["【龙语前奏】", "【龙族真言】取消【回合限定】。<br>（计算【上古秘语】的增伤时）你在本回合此前每次造成实际攻击伤害，令本次攻击伤害+1。", "被动"],
+        nightmare_px_ningHunLieXi: ["【凝魂裂隙】", "（【龙魂凝视】移除的是【宝石】时）该技能在攻击命中后造成的法术伤害+1。", "被动"],
+        nightmare_px_yiXianDengZui: ["【一线等罪】", "（发动【送终刀锋】时）先将你的手牌数调整至与攻击目标相同，再判定【送终刀锋】的分支。", "被动"],
+        nightmare_px_shuRen: ["【赎刃】", "【无尽之刃】对你自身不造成伤害。", "被动"],
+        nightmare_px_jingJieHuanChong: ["【镜界缓冲】", "【幻象冲击】或【心灵风暴】对你自身造成的法术伤害不会使我方士气下降。", "被动"],
+        nightmare_px_zhenXiangDeDaiJia: ["【真相的代价】", "（对手主动翻开【幻象冲击】或【心灵风暴】的暗置牌，且该牌满足成功条件时）你+1【水晶】。", "被动"],
+        nightmare_px_poXiaoJieJin: ["【破晓解禁】", "（游戏开始时）永久翻转你的4种【禁制】。", "被动"],
+        nightmare_px_longYanHuXin: ["【龙炎护心】", "（你提炼时）将选中的星石从我方【战绩区】移除，改为我方士气+X，X为此次移除的星石数。", "被动"],
+    };
 
     function publishNightmareDisplayMetadata() {
         var visible = nightmareConfig("showNightmareSkills", true);
@@ -296,12 +372,22 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     lib.skill[skillName].nopop = !shouldShow;
                 }
                 lib.translate[skillName] = entry[0];
+                lib.translate[skillName + "_ab"] = '<span style="color:#B678F1">' + entry[2] + entry[0] + "</span>";
                 lib.translate[skillName + "_info"] = shouldShow ? entry[1] : "";
             });
         };
-        install(nightmareDisplayMetadata, visible);
+        var metadata = Object.assign({}, nightmareDisplayMetadata, poXiaoNightmareMetadata);
+        Object.keys(metadata).forEach(function (skillName) {
+            var entry = metadata[skillName];
+            var description = entry[1]
+                .replace(/（[^（）]+）/g, '<span class="tiaoJian">$&</span>')
+                .replace(/【水晶】/g, '<span class="lan">$&</span>')
+                .replace(/【宝石】/g, '<span style="color:#E02B17">$&</span>');
+            metadata[skillName] = [entry[0], description, entry[2]];
+        });
+        install(metadata, visible);
         if (typeof game.broadcastAll == "function") {
-            game.broadcastAll(install, nightmareDisplayMetadata, visible);
+            game.broadcastAll(install, metadata, visible);
         }
     }
 
@@ -357,20 +443,20 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             if (!imageId) return;
             if (!info || patchedInfos.includes(info)) return;
             patchedInfos.push(info);
-            var tags;
+            var path = "extension/" + extensionFolder + "/image/character/chibi/default/" + imageId + ".webp";
             if (Array.isArray(info)) {
                 if (!Array.isArray(info[4])) info[4] = [];
-                tags = info[4];
+                var tags = info[4];
+                var oldPrefix = "ext:" + extensionFolder + "/image/character/";
+                var imageTag = "img:" + path;
+                // 转换为 Character 时，最后一个 img: 会写入优先读取的 img 字段。
+                for (var i = tags.length - 1; i >= 0; i--) {
+                    if (tags[i] === imageTag || (typeof tags[i] == "string" && tags[i].startsWith(oldPrefix))) tags.splice(i, 1);
+                }
+                tags.push(imageTag);
             } else {
-                if (!Array.isArray(info.trashBin)) info.trashBin = [];
-                tags = info.trashBin;
+                info.img = path;
             }
-            // 每次载入先移除本扩展旧模式留下的头像标签，再固定注入Q版头像。
-            for (var i = tags.length - 1; i >= 0; i--) {
-                if (typeof tags[i] == "string" && tags[i].indexOf("ext:" + extensionFolder + "/image/character/") == 0) tags.splice(i, 1);
-            }
-            var folder = "chibi/default";
-            tags.unshift("ext:" + extensionFolder + "/image/character/" + folder + "/" + imageId + ".webp");
         };
         // 角色包预载后、正式合并前只存在于 lib.imported.character；先改这份源数据，
         // 才能让后续生成的选将候选从一开始就使用当前客户端选择的头像。
@@ -579,6 +665,10 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 if (!game.phaseNumber) grantNightmareOpeningResource(player, "nightmareShangZhiShiKongGranted", "shuiJing", 3);
                 else player.storage.nightmareShangZhiShiKongGranted = true;
             }
+            if (desired.includes("nightmare_px_chuXingLongLin")) {
+                if (!game.phaseNumber) grantNightmareOpeningResource(player, "nightmarePxDragonScaleGranted", "baoShi", 2);
+                else player.storage.nightmarePxDragonScaleGranted = true;
+            }
         }
         // 只记录框架实际添加的技能，控制权变化时不会误删角色原本拥有的同名技能。
         player.storage.xingBeiNightmareSkills = addedByFramework;
@@ -605,6 +695,8 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             defineSkills: function () {
                 defineNightmareSkills();
                 defineSecondBatchNightmareSkills();
+                definePoXiaoNightmareSkills();
+                patchPoXiaoNightmareSkills();
             },
             grantOpeningResource: grantNightmareOpeningResource,
             config: nightmareConfig,
@@ -693,7 +785,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             || !lib.skill.lingFu_leiMing || !lib.skill.guiHuo) return;
         lib._xingBeiNightmareSkillsDefined = true;
 
-        function addSkill(name, info, title, description) {
+        function addSkill(name, info) {
             lib.skill[name] = info;
             // 运行时写入的技能不会稳定经过角色包导入阶段的 subSkill 展开流程。
             // 显式注册子技能，确保 group 引用的后续结算技能在所有加载顺序下均可触发。
@@ -702,8 +794,6 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     lib.skill[name + "_" + key] = info.subSkill[key];
                 });
             }
-            lib.translate[name] = title;
-            lib.translate[name + "_info"] = description;
         }
 
         function addHiddenClone(name, sourceName, overrides) {
@@ -774,7 +864,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             trigger: { player: "phaseBegin" },
             forced: true,
             content: function () { player.addNengLiang("shuiJing"); }
-        }, "【御风而行】", "回合开始时，你+1<span class='lan'>【水晶】</span>。");
+        });
         addSkill("nightmare_kuangFengZhouYu", {
             trigger: { source: "gongJiMingZhong" },
             forced: true,
@@ -807,7 +897,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     content: async function (event, trigger, player) { player.storage.nightmareJiFengCount = 0; }
                 }
             }
-        }, "【狂风骤雨】", "本回合攻击每命中1次，后续主动攻击伤害+1。");
+        });
         register("fengZhiJianSheng", ["nightmare_yuFengErXing", "nightmare_kuangFengZhouYu"]);
 
         // 2. 狂战士
@@ -828,7 +918,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                         trigger.changeDamageNum(trigger.target.countCards("h") == 2 ? 2 : 1);
                     });
             }
-        }, "【血之渴望】", "你的主动攻击同时附带【血影狂刀】与【血腥咆哮】的效果。");
+        });
         addSkill("nightmare_shiXueKuangHua", {
             trigger: { source: "gongJiMingZhongAfter" },
             filter: function (event, player) {
@@ -842,7 +932,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 trigger.changeDamageNum(1);
                 if (player.countCards("h") > 3) trigger.changeDamageNum(1);
             }
-        }, "【嗜血狂化】", "主动攻击命中后，若我方战绩区有<span style=\"color:#E02B17\">【宝石】</span>，可以消耗1<span style=\"color:#E02B17\">【宝石】</span>，发动【狂化】。");
+        });
         register("kuangZhanShi", ["nightmare_xueZhiKeWang", "nightmare_shiXueKuangHua"]);
 
         // 3. 神箭手
@@ -852,10 +942,10 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             priority: 10,
             filter: function (event) { return event.faShu && !!getParentEvent(event, "guanChuanSheJi"); },
             content: function () { trigger.changeDamageNum(1); }
-        }, "【鹰眼】", "【贯穿射击】造成的伤害+1。");
+        });
         addSkill("nightmare_zhiMingJuJi", {
             charlotte: true
-        }, "【致命狙击】", "【狙击】改为令目标将手牌补至7张。");
+        });
         register("shenJianShou", ["nightmare_yingYan", "nightmare_zhiMingJuJi"]);
         if (!lib.skill.juJi._nightmareContentPatched) {
             lib.skill.juJi._nightmareContentPatched = true;
@@ -893,7 +983,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
         addSkill("nightmare_wanXiangFengYin", {
             group: sealCloneNames,
             charlotte: true
-        }, "【万象封印】", "你可以将法术牌当作对应系别的【X之封印】使用。");
+        });
         addSkill("nightmare_wuXingJinJue", {
             trigger: { source: "chengShouShangHai" },
             forced: true,
@@ -907,13 +997,13 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 return false;
             },
             content: function () { trigger.changeDamageNum(4 - trigger.num); }
-        }, "【五行禁绝】", "你的5种【X之封印】造成的法术伤害均改为4点。");
+        });
         register("fengYinShi", ["nightmare_wanXiangFengYin", "nightmare_wuXingJinJue"]);
 
         // 5. 暗杀者
         addSkill("nightmare_anYingChuBei", {
             charlotte: true
-        }, "【暗影储备】", "【潜行】计算攻击伤害加成时，你的能量数至少视为2。");
+        });
         addSkill("nightmare_shuiYingWuHen", {
             trigger: { player: "shuiYingAfter" },
             filter: function (event, player) {
@@ -927,7 +1017,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             content: async function (event, trigger, player) {
                 await player.discard(event.cards).set("showCards", true);
             }
-        }, "【水影无痕】", "发动【水影】时，可以额外将1张非水系手牌视为水系牌弃置。");
+        });
         register("anShaZhe", ["nightmare_anYingChuBei", "nightmare_shuiYingWuHen"]);
         if (lib.skill.qianXing && lib.skill.qianXing.subSkill && lib.skill.qianXing.subSkill.xiaoGuo && !lib.skill.qianXing.subSkill.xiaoGuo._nightmareContentPatched) {
             lib.skill.qianXing.subSkill.xiaoGuo._nightmareContentPatched = true;
@@ -955,7 +1045,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 });
                 if (target) await target.changeZhiLiao(1, player);
             }
-        }, "【神恩】", "回合开始时，选择1名我方角色+1【治疗】。");
+        });
         addSkill("nightmare_shenShengLingYu", {
             trigger: { global: "changeZhiLiaoAfter" },
             forced: true,
@@ -997,7 +1087,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     }
                 }
             }
-        }, "【神圣领域】", "我方角色的【治疗】被消耗后，令另一名【治疗】未满的我方角色+1【治疗】。");
+        });
         register("shengNv", ["nightmare_shenEn", "nightmare_shenShengLingYu"]);
 
         // 7. 守护天使
@@ -1016,7 +1106,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 var card = Array.isArray(chosen) ? chosen[0] : chosen;
                 if (card) await trigger.player.addJiChuXiaoGuo("_shengDun", player, [card]);
             }
-        }, "【守护之翼】", "有己方角色受到伤害时，若其没有【圣盾】，使其获得【圣盾】。");
+        });
         addSkill("nightmare_tianShiJiangLin", {
             trigger: { global: "discardAfter" },
             forced: true,
@@ -1028,7 +1118,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 if (target.zhiLiao < target.getZhiLiaoLimit()) target.changeZhiLiao(1, player);
                 else player.changeZhiLiao(1, player);
             }
-        }, "【天使降临】", "我方角色触发【圣盾】时，其+1【治疗】；若其【治疗】已满，改为你+1【治疗】。");
+        });
         register("tianShi", ["nightmare_shouHuZhiYi", "nightmare_tianShiJiangLin"]);
 
         // 8. 魔法少女
@@ -1037,17 +1127,17 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             forced: true,
             filter: function (event, player) { return player.countCards("h") > 4; },
             content: async function (event, trigger, player) { await player.chooseToDiscard("h", 2, true); }
-        }, "【魔力循环】", "回合结束时，若你的手牌数大于4，弃置2张手牌。");
+        });
         addSkill("nightmare_wuXianMoLi", {
             trigger: { source: "chengShouShangHaiAfter" },
             forced: true,
             filter: function (event) { return event.faShu && event.num > 0; },
             content: function () { player.addNengLiang("baoShi"); }
-        }, "【无限魔力】", "造成法术伤害后，你+1<span style=\"color:#E02B17\">【宝石】</span>。");
+        });
         register("moFaShaoNv", ["nightmare_moLiXunHuan", "nightmare_wuXianMoLi"]);
 
         // 9. 魔剑士
-        addSkill("nightmare_anYingTunShi", { charlotte: true }, "【暗影吞噬】", "发动【暗影凝聚】时不再对自己造成法术伤害。");
+        addSkill("nightmare_anYingTunShi", { charlotte: true });
         addSkill("nightmare_xiuLuoBuMie", {
             trigger: { player: "xiuLuoLianZhanAfter" },
             forced: true,
@@ -1074,7 +1164,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     content: function () { delete player.storage.nightmareXiuLuoBuMie; }
                 }
             }
-        }, "【修罗不灭】", "【修罗连斩】使用的攻击牌不再有系别要求，且伤害+2。");
+        });
         register("moJianShi", ["nightmare_anYingTunShi", "nightmare_xiuLuoBuMie"]);
         if (!lib.skill.anYingNingJu._nightmareContentPatched) {
             lib.skill.anYingNingJu._nightmareContentPatched = true;
@@ -1118,7 +1208,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 await target.changeZhiLiao(-1, player);
                 await player.changeZhiLiao(1, player);
             }
-        }, "【圣枪掠夺】", "回合开始时，可以将其他1名有【治疗】的角色的1【治疗】转移给你。");
+        });
         addSkill("nightmare_shenShengWuZhuang", {
             trigger: { player: "changeZhiLiaoBefore" },
             forced: true,
@@ -1128,7 +1218,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 return !!getParentEvent(event, ["tianQiang", "diQiang"]);
             },
             content: function () { trigger.num = Math.min(0, trigger.num + 1); }
-        }, "【神圣武装】", "发动【天枪】或【地枪】时，移除的【治疗】数-1。");
+        });
         register("shengQiangQiShi", ["nightmare_shengQiangLueDuo", "nightmare_shenShengWuZhuang"]);
         if (!lib.skill.tianQiang._nightmareFilterPatched) {
             lib.skill.tianQiang._nightmareFilterPatched = true;
@@ -1152,12 +1242,12 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 return event.faShu && !!getParentEvent(event, ["yunShi", "bingDong", "huoQou", "fengRen", "leiJi"]);
             },
             content: function () { trigger.changeDamageNum(1); }
-        }, "【元素共鸣】", "【陨石】【冰冻】【火球】【风刃】【雷击】造成的伤害+1。");
+        });
         addSkill("nightmare_yuanSuLunZhuan", {
             trigger: { player: "phaseBegin" },
             forced: true,
             content: function () { player.addZhiShiWu("yuanSu"); }
-        }, "【元素轮转】", "回合开始时，+1【元素】。");
+        });
         register("yuanSuShi", ["nightmare_yuanSuGongMing", "nightmare_yuanSuLunZhuan"]);
 
         // 12. 冒险家
@@ -1171,7 +1261,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     await player.addZhanJi("shuiJing", 1);
                 }
             }
-        }, "【飞龙探云】", "【偷天换日】会同时转移1<span class='lan'>【水晶】</span>。");
+        });
         addSkill("nightmare_qiangYunJiaShen", {
             trigger: { player: "qiZha" },
             forced: true,
@@ -1187,7 +1277,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 }).forResultTargets() || []);
                 if (targets && targets[0]) await targets[0].addNengLiang("baoShi");
             }
-        }, "【强运加身】", "发动【强运】时，选择1名队友+1<span style=\"color:#E02B17\">【宝石】</span>。");
+        });
         register("maoXianJia", ["nightmare_touLiangHuanZhu", "nightmare_qiangYunJiaShen"]);
         register("trick_maoXianJia", ["nightmare_touLiangHuanZhu", "nightmare_qiangYunJiaShen"]);
 
@@ -1196,10 +1286,10 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             trigger: { player: "phaseEnd" },
             forced: true,
             content: function () { player.changeZhiLiao(1); }
-        }, "【疫病滋生】", "回合结束时，+1【治疗】。");
+        });
         addSkill("nightmare_bingYuanChongZu", {
             charlotte: true
-        }, "【病原重组】", "【瘟疫】与【剧毒新星】不再以我方角色为目标。");
+        });
         register("wenYiFaShi", ["nightmare_yiBingZiSheng", "nightmare_bingYuanChongZu"]);
         ["wenYi", "juDuXinXing"].forEach(function (skillName) {
             var info = lib.skill[skillName];
@@ -1223,7 +1313,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 return !original.filter || original.filter(event, player);
             },
             content: function () { player.addZhiShiWu("shenPan", 1); }
-        }, "【罪孽加深】", "因承受伤害获得【审判】时，额外+1【审判】。");
+        });
         addSkill("nightmare_zuiZhongCaiJue", {
             trigger: { player: ["phaseBegin", "moRiShenPanAfter"] },
             forced: true,
@@ -1232,7 +1322,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 if (event.triggername == "phaseBegin") await player.faShuDamage(1, player);
                 else await player.chooseToDiscard("h", Math.min(2, player.countCards("h")), true);
             }
-        }, "【最终裁决】", "回合开始时，你受到1点法术伤害；发动【末日审判】时，弃置2张牌。");
+        });
         register("zhongCaiZhe", ["nightmare_zuiNieJiaShen", "nightmare_zuiZhongCaiJue"]);
 
         // 15. 神官
@@ -1253,7 +1343,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 await player.changeZhiLiao(-1);
                 await target.changeZhiLiao(1, player);
             }
-        }, "【神圣调度】", "回合开始时，你+1【治疗】，然后将自己的1【治疗】转移给1名己方角色。");
+        });
         addSkill("nightmare_shenShengDaiChang", {
             trigger: { global: "chengShouShangHai" },
             priority: 5,
@@ -1263,7 +1353,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 await player.changeZhiLiao(-1);
                 trigger.changeDamageNum(-1);
             }
-        }, "【神圣代偿】", "其他我方角色将承受伤害时，移除你的1【治疗】，令该伤害-1。");
+        });
         register("shenGuan", ["nightmare_shenShengDiaoDu", "nightmare_shenShengDaiChang"]);
 
         // 16. 祈祷师
@@ -1272,7 +1362,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             forced: true,
             filter: function (event, player) { return !player.storage.nightmareShenQiGranted; },
             content: function () { lib.xingBeiNightmare.grantOpeningResource(player, "nightmareShenQiGranted", "baoShi"); }
-        }, "【神启】", "游戏开始时，+1<span style=\"color:#E02B17\">【宝石】</span>。");
+        });
         addSkill("nightmare_qianChengXinYang", {
             trigger: { player: ["qiDaoAfter", "phaseBegin"] },
             forced: true,
@@ -1283,7 +1373,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     if (current < 3) player.addZhiShiWu("qiDaoFuWen", 3 - current);
                 }
             }
-        }, "【虔诚信仰】", "进入【祈祷形态】时，立即获得3个【祈祷符文】；回合开始时，你+1【祈祷符文】。");
+        });
         register("qiDaoShi", ["nightmare_shenQi", "nightmare_qianChengXinYang"]);
 
         // 17. 贤者
@@ -1298,13 +1388,13 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 return false;
             },
             content: function () { trigger.changeDamageNum(1); }
-        }, "【万卷归一】", "【魔道法典】造成的法术伤害额外+1。");
+        });
         addSkill("nightmare_jinJiFaDian", {
             trigger: { source: "chengShouShangHaiAfter" },
             forced: true,
             filter: function (event) { return event.num > 3; },
             content: function () { player.addNengLiang("baoShi"); }
-        }, "【禁忌法典】", "你造成大于3点的伤害后，+1<span style=\"color:#E02B17\">【宝石】</span>。");
+        });
         register("xianZhe", ["nightmare_wanJuanGuiYi", "nightmare_jinJiFaDian"]);
 
         // 18. 灵符师
@@ -1314,12 +1404,12 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             priority: 10,
             filter: function (event) { return event.faShu && !!getParentEvent(event, "lingFu_leiMing"); },
             content: function () { trigger.changeDamageNum(1); }
-        }, "【万符归宗】", "【雷鸣】造成的伤害+1。");
+        });
         addSkill("nightmare_fuZhenLunZhuan", {
             trigger: { player: "nianZhouAfter" },
             forced: true,
             content: function () { player.addNengLiang("shuiJing"); }
-        }, "【符阵轮转】", "发动【念咒】时，+1<span class='lan'>【水晶】</span>。");
+        });
         register("lingFuShi", ["nightmare_wanFuGuiZong", "nightmare_fuZhenLunZhuan"]);
 
         // 19. 剑帝
@@ -1330,10 +1420,10 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 if (event.triggername == "phaseBegin") player.addNengLiang("shuiJing", 1);
                 else player.addZhiShiWu("jianQi");
             }
-        }, "【剑意不绝】", "回合开始时，+1<span class='lan'>【水晶】</span>；攻击命中时，+1【剑气】。");
+        });
         addSkill("nightmare_wanJianChenFu", {
             charlotte: true
-        }, "【万剑臣服】", "发动【剑气斩】时，可以弃置与本次伤害数相同数量的手牌。");
+        });
         register("jianDi", ["nightmare_jianYiBuJue", "nightmare_wanJianChenFu"]);
         if (!lib.skill.jianQiZhan._nightmareContentPatched) {
             lib.skill.jianQiZhan._nightmareContentPatched = true;
@@ -1372,7 +1462,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             trigger: { source: "gongJiMingZhongAfter" },
             forced: true,
             content: function () { player.addZhiShiWu("douQi"); }
-        }, "【斗气沸腾】", "攻击命中后，+1【斗气】。");
+        });
         addSkill("nightmare_wuJi", {
             trigger: { player: "changeZhiShiWuBefore" },
             forced: true,
@@ -1381,7 +1471,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 return event.zhiShiWu == "douQi" && event.num < 0 && !!getParentEvent(event, "baiShiHuanLongQuan");
             },
             content: function () { trigger.num = 0; }
-        }, "【武极】", "【百式幻龙拳】不再消耗【斗气】。");
+        });
         register("geDouJia", ["nightmare_douQiFeiTeng", "nightmare_wuJi"]);
 
         // 21. 勇者
@@ -1392,14 +1482,14 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             content: function () {
                 lib.xingBeiNightmare.grantOpeningResource(player, "nightmareYingXiongBenNengGranted", "baoShi");
             }
-        }, "【英雄本能】", "游戏开始时，你+1<span style=\"color:#E02B17\">【宝石】</span>；回合开始时，你随机+1【怒气】或【知性】。");
+        });
         addSkill("nightmare_buMieYongZhe", {
             mod: {
                 maxHandcardFinal: function (player, num) {
                     if (lib.xingBeiNightmare.isNightmareAi(player) && player.isHengZhi()) return Math.max(num, 5);
                 }
             }
-        }, "【不灭勇者】", "处于【精疲力尽】状态时，手牌上限提高至5。");
+        });
         register("yongZhe", ["nightmare_yingXiongBenNeng", "nightmare_buMieYongZhe"]);
 
         // 22. 灵魂术士
@@ -1431,7 +1521,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 await player.removeZhiShiWu(source, event.cost_data.num);
                 await player.addZhiShiWu(target, event.cost_data.num);
             }
-        }, "【魂色调律】", "回合开始时，可以将最多2点已有【灵魂】转换颜色。");
+        });
         addSkill("nightmare_wangHunHuiXiang", {
             trigger: { global: "changeShiQiAfter" },
             forced: true,
@@ -1440,7 +1530,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 return event.side == player.side && event.num < 0 && player.hasSkill("lingHunTunShi") && !event.nightmareWangHunHuiXiang;
             },
             content: function () { player.addZhiShiWu("lanSeLingHun"); }
-        }, "【亡魂回响】", "发动【灵魂吞噬】时，额外获得1点【蓝色灵魂】。");
+        });
         register("lingHunShuShi", ["nightmare_hunSeDiaoLv", "nightmare_wangHunHuiXiang"]);
 
         // 23. 血之巫女
@@ -1452,33 +1542,33 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 return event.source == event.player && !!getParentEvent(event, "xueZhiAiShang");
             },
             content: function () { trigger.cancel(); }
-        }, "【血契主宰】", "转移【同生共死】的目标时，自身不再受到伤害。");
+        });
         addSkill("nightmare_xianXueZhiPei", {
             trigger: { player: "chengShouShangHai" },
             forced: true,
             priority: 20,
             filter: function (event, player) { return player.isHengZhi() && event.num > 0; },
             content: function () { trigger.changeDamageNum(-1); }
-        }, "【鲜血支配】", "【流血状态】下，你受到的伤害-1。");
+        });
         register("xueZhiWuNv", ["nightmare_xueQiZhuZai", "nightmare_xianXueZhiPei"]);
 
         // 24. 蝶舞者
         // 动态技能会在phaseBegin触发队列生成后才完成补挂，因此由高优先级
         // 噩梦管理器直接执行回合开始结算；这里保留技能本体用于展示和注册。
-        addSkill("nightmare_dieMengRanSe", {}, "【蝶梦染色】", "回合开始时，将牌堆顶3张牌作为【茧】。");
+        addSkill("nightmare_dieMengRanSe", {});
         addSkill("nightmare_diaoLingZhiMeng", {
             trigger: { player: "chengShouShangHai" },
             forced: true,
             priority: 20,
             filter: function (event) { return event.source == event.player && event.num > 0 && !!getParentEvent(event, "diaoLing"); },
             content: function () { trigger.changeDamageNum(-1); }
-        }, "【凋零之梦】", "发动【凋零】时，你受到的伤害-1。");
+        });
         register("dieWuZhe", ["nightmare_dieMengRanSe", "nightmare_diaoLingZhiMeng"]);
 
         // 25. 女武神
         addSkill("nightmare_kaiXuanZhiGe", {
             mod: { maxZhiLiao: function (player, num) { if (lib.xingBeiNightmare.isNightmareAi(player)) return num + 2; } }
-        }, "【凯旋之歌】", "你的【治疗】上限+2。");
+        });
         addSkill("nightmare_shengLiZhuiJi", {
             trigger: { player: "shenShengZhuiJiAfter" },
             forced: true,
@@ -1498,7 +1588,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     content: function () { delete player.storage.nightmareShengLiZhuiJi; }
                 }
             }
-        }, "【胜利追击】", "通过【神圣追击】获得的额外攻击命中后，+1【治疗】。");
+        });
         register("nvWuShen", ["nightmare_kaiXuanZhiGe", "nightmare_shengLiZhuiJi"]);
 
         // 26. 魔弓
@@ -1510,10 +1600,10 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 lib.xingBeiNightmare.grantOpeningResource(player, "nightmareGuoZaiDanCangGranted", "baoShi", 3);
             },
             mod: { maxHandcardFinal: function (player, num) { if (lib.xingBeiNightmare.isNightmareAi(player)) return num + 2; } }
-        }, "【过载弹仓】", "你的手牌上限+2；游戏开始时，你+3<span style=\"color:#E02B17\">【宝石】</span>。");
+        });
         addSkill("nightmare_ziDongZhuangTian", {
             charlotte: true
-        }, "【自动装填】", "回合开始时，将牌堆顶3张牌面朝下放置为【充能】。");
+        });
         register("moGong", ["nightmare_guoZaiDanCang", "nightmare_ziDongZhuangTian"]);
 
         // 27. 红莲骑士
@@ -1528,25 +1618,25 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 if (choice == "治疗") await player.changeZhiLiao(1);
                 else await player.addZhiShiWu("xueYin");
             }
-        }, "【鲜血永燃】", "因【热血沸腾】避免己方士气下降后，获得1【治疗】或1【血印】。");
+        });
         addSkill("nightmare_xianXueHuiXiang", {
             trigger: { player: "chongZhiAfter" },
             forced: true,
             filter: function (event) { return !!getParentEvent(event, "reXueFeiTeng_chongZhi"); },
             content: function () { game.changeShiQi(1, player.side); }
-        }, "【鲜血回响】", "退出【热血沸腾】状态时，我方士气+1。");
+        });
         register("hongLianQiShi", ["nightmare_xianXueYongRan", "nightmare_xianXueHuiXiang"]);
 
         // 28. 英灵人形
         addSkill("nightmare_wenZhangHuiLu", {
             charlotte: true
-        }, "【纹章回路】", "【战纹碎击】与【魔纹融合】造成的伤害+1。");
+        });
         addSkill("nightmare_chaoPinGaiZao", {
             trigger: { player: "fuWenGaiZaoAfter" },
             forced: true,
             filter: function (event, player) { return player.countCards("h") < player.getHandcardLimit(); },
             content: function () { player.drawTo(player.getHandcardLimit()); }
-        }, "【超频改造】", "发动【符文改造】时，将手牌补至上限。");
+        });
         register("yingLingRenXing", ["nightmare_wenZhangHuiLu", "nightmare_chaoPinGaiZao"]);
         if (!lib.skill.zhanWenSuiJi._nightmareDamagePatched) {
             lib.skill.zhanWenSuiJi._nightmareDamagePatched = true;
@@ -1613,14 +1703,14 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 }).length;
                 player.storage.chongYing = (player.storage.chongYing || 0) + count;
             }
-        }, "【强制充盈】", "所有己方队友弃置的牌均视为雷系牌。");
+        });
         addSkill("nightmare_qiHeiZengFu", {
             trigger: { source: "gongJiMingZhong" },
             forced: true,
             priority: 10,
             filter: function (event) { return event.target && event.target.countCards("h") < 3; },
             content: function () { trigger.changeDamageNum(4); }
-        }, "【漆黑增幅】", "你命中手牌数小于3的目标时，伤害+4。");
+        });
         register("moQiang", ["nightmare_qiangZhiChongYing", "nightmare_qiHeiZengFu"]);
 
         // 30. 苍炎魔女
@@ -1628,7 +1718,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             trigger: { player: "yongShengYinShiJiAfter" },
             forced: true,
             content: function () { game.changeShiQi(1, player.side); }
-        }, "【苍炎转生】", "获得【重生】时，我方士气+1。");
+        });
         addSkill("nightmare_buMieCangYan", {
             trigger: { global: "changeShiQiBefore" },
             forced: true,
@@ -1639,7 +1729,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 return event.cause == "damage" && damage && damage.player == player;
             },
             content: function () { trigger.num += 1; }
-        }, "【不灭苍炎】", "受到伤害导致己方士气下降时，此次士气下降值-1，最少为1。");
+        });
         register("cangYanMoNv", ["nightmare_cangYanZhuanSheng", "nightmare_buMieCangYan"]);
 
         // 31. 吟游诗人
@@ -1667,14 +1757,14 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 }
                 await event.trigger("yongHengYueZhang");
             }
-        }, "【永恒旋律】", "【激昂狂想曲】与【胜利交响诗】的效果不再选择，而是依次发动。");
+        });
         addSkill("nightmare_jueDuiYinGan", {
             trigger: { player: "chengShouShangHai" },
             forced: true,
             priority: 100,
             filter: function (event) { return event.source == event.player && event.num > 1 && !!getParentEvent(event, "jinJiShiPian"); },
             content: function () { trigger.changeDamageNum(1 - trigger.num); }
-        }, "【绝对音感】", "【禁忌诗篇】对自己造成的伤害减少为1点。");
+        });
         register("yinYouShiRen", ["nightmare_yongHengXuanLv", "nightmare_jueDuiYinGan"]);
         if (lib.skill.yongHengYueZhang && !lib.skill.yongHengYueZhang._nightmareFiltersPatched) {
             lib.skill.yongHengYueZhang._nightmareFiltersPatched = true;
@@ -1699,7 +1789,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 return event.faShu && !!getParentEvent(event, "yuanSuSheJi_di");
             },
             content: function () { trigger.changeDamageNum(1); }
-        }, "【五色神箭】", "【元素射击】造成的伤害+1。");
+        });
         addSkill("nightmare_senZhiZhuFu", {
             trigger: { global: "_tiLian_backupEnd" },
             forced: true,
@@ -1709,7 +1799,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             async content(event, trigger, player) {
                 await player.addNengLiang("baoShi", 1);
             }
-        }, "【森之祝福】", "队友提炼时，你+1<span style=\"color:#E02B17\">【宝石】</span>。");
+        });
         register("jingLingSheShou", ["nightmare_wuSeShenJian", "nightmare_senZhiZhuFu"]);
 
         // 33. 阴阳师
@@ -1717,8 +1807,8 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             trigger: { player: "heiAnJiLiAfter" },
             forced: true,
             content: function () { player.addZhiShiWu("guiHuo", 2); }
-        }, "【双魂共鸣】", "【鬼火】上限+2；发动【黑暗祭礼】后，保留2【鬼火】。");
-        addSkill("nightmare_shiShenHuZhu", { charlotte: true }, "【式神护主】", "【式神咒束】不再移除<span style=\"color:#E02B17\">【宝石】</span>和<span class='lan'>【水晶】</span>。");
+        });
+        addSkill("nightmare_shiShenHuZhu", { charlotte: true });
         register("yinYangShi", ["nightmare_shuangHunGongMing", "nightmare_shiShenHuZhu"]);
         if (lib.skill.guiHuo && !lib.skill.guiHuo._nightmareMaxPatched) {
             lib.skill.guiHuo._nightmareMaxPatched = true;
@@ -1759,12 +1849,12 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             priority: 10,
             filter: function (event, player) { return event.num > 0 && player.countZhiShiWu("xianXue") > 1; },
             content: function () { trigger.changeDamageNum(1); }
-        }, "【血色渴望】", "你的【鲜血】大于1时，造成的伤害+1。");
+        });
         addSkill("nightmare_xianXueHuiLiu", {
             trigger: { player: "phaseBegin" },
             forced: true,
             content: function () { player.addZhiShiWu("xianXue", 2); }
-        }, "【鲜血回流】", "回合开始时，+2【鲜血】。");
+        });
         register("xueSeJianLing", ["nightmare_xueSeKeWang", "nightmare_xianXueHuiLiu"]);
 
         // 35. 月之女神
@@ -1797,7 +1887,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     content: function () { delete player.storage.nightmareYueShiSheMianUsed; }
                 }
             }
-        }, "【月蚀赦免】", "进入【暗月形态】后首次移除【暗月】时，不触发本次【暗月诅咒】造成的己方士气下降；若【暗月】因此清零，仍【重置】并脱离【暗月形态】。");
+        });
         addSkill("nightmare_yueZhiLunZhuan", {
             trigger: { global: "changeShiQiEnd" },
             forced: true,
@@ -1815,7 +1905,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 }).forResultTargets() || []);
                 if (targets && targets.length) await targets[0].changeZhiLiao(1, player);
             }
-        }, "【月之轮转】", "我方士气下降时，目标角色+1【治疗】。");
+        });
         register("yueZhiNvShen", ["nightmare_yueShiSheMian", "nightmare_yueZhiLunZhuan"]);
         if (!lib.skill.anYueZuZhou._nightmareFilterPatched) {
             lib.skill.anYueZuZhou._nightmareFilterPatched = true;
@@ -1832,7 +1922,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             trigger: { player: "phaseBegin" },
             forced: true,
             content: function () { player.addNengLiang("baoShi"); }
-        }, "【自动祈祷】", "回合开始时，你+1<span style=\"color:#E02B17\">【宝石】</span>。");
+        });
         addSkill("nightmare_shengHuangShenYu", {
             trigger: { player: "changeZhiShiWuBefore" },
             forced: true,
@@ -1842,7 +1932,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     !!getParentEvent(event, ["shengHuangHuiGuangPao", "trick_shengHuangHuiGuangPao"]);
             },
             content: function () { trigger.num = Math.min(0, trigger.num + 4); }
-        }, "【圣煌神谕】", "取消【圣煌辉光炮】的基础【信仰】消耗。");
+        });
         register("shengGong", ["nightmare_ziDongQiDao", "nightmare_shengHuangShenYu"]);
         register("trick_shengGong", ["nightmare_ziDongQiDao", "nightmare_shengHuangShenYu"]);
         ["shengHuangHuiGuangPao", "trick_shengHuangHuiGuangPao"].forEach(function (skillName) {
@@ -1870,7 +1960,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 if (!player.isHengZhi()) player.hengZhi();
                 player.addZhiShiWu("shouHun", 2);
             }
-        }, "【狩猎本能】", "回合开始时，若处于【普通形态】，进入【御魂流居合形态】；然后+2【兽魂】。");
+        });
         addSkill("nightmare_jueJingShouLie", {
             trigger: { player: "niFanJuHeZhanAfter" },
             forced: true,
@@ -1892,7 +1982,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     content: async function (event, trigger) { await trigger.target.removeBiShaShuiJing(); }
                 }
             }
-        }, "【绝境狩猎】", "【逆反居合斩】强制命中，并移除命中目标1颗星石。");
+        });
         register("shouLingWuShi", ["nightmare_shouLieBenNeng", "nightmare_jueJingShouLie"]);
 
         // 三版、四版及特典变体直接继承对应基础角色已经登记的两项噩梦强化；
@@ -1903,6 +1993,594 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             if (skills && skills.length) register(variantId, skills.slice());
         });
 
+    }
+
+    function definePoXiaoNightmareSkills() {
+        if (lib._poXiaoNightmareSkillsDefined) return;
+        lib._poXiaoNightmareSkillsDefined = true;
+        const turnStates = new WeakMap();
+
+        function id(name) {
+            return "nightmare_px_" + name;
+        }
+
+        function active(player, name) {
+            return isNightmareAi(player) && player.hasSkill(id(name));
+        }
+
+        function define(name, info) {
+            lib.skill[id(name)] = info;
+            guardNightmareSkill(id(name));
+        }
+
+        function on(name, role, timing, content, filter, extra) {
+            define(name, Object.assign({
+                trigger: { [role]: timing },
+                forced: true,
+                content,
+                filter
+            }, extra));
+        }
+
+        function phaseOf(event) {
+            return event.getParent("phase", true);
+        }
+
+        function turnState(event, player) {
+            const phase = phaseOf(event);
+            if (!phase) return null;
+            let states = turnStates.get(phase);
+            if (!states) turnStates.set(phase, states = new Map());
+            let state = states.get(player);
+            if (!state) states.set(player, state = {});
+            return state;
+        }
+
+        function attackOf(event) {
+            return event.getParent(e => e.name == "useCard" && e.type == "gongJi", true, true);
+        }
+
+        function damageOf(event) {
+            return event.getParent("damage", true);
+        }
+
+        function directDamageFrom(event, name, player) {
+            const parent = event.getParent();
+            return parent.name == name && parent.player == player && event.source == player && event.faShu;
+        }
+
+        function moraleLoss(event) {
+            return typeof event.shiQiMax == "number" ? Math.max(0, -Math.max(event.num, event.shiQiMax)) : -event.num;
+        }
+
+        on("chuanLinZhuiLie", "player", "gongJiSheZhi", async (event, trigger) => {
+            trigger.changeDamageNum(1);
+        }, event => get.xiBie(event.card) == "feng");
+
+        on("fengHuoZhuRi", "player", ["zhuiFengJiAfter", "zhuRiJianAfter"], async (event, trigger, player) => {
+            const state = turnState(trigger, player);
+            const previous = state.windFire || 0;
+            state.windFire = previous | (trigger.name == "zhuiFengJi" ? 1 : 2);
+            if (previous != 3 && state.windFire == 3) await player.addNengLiang("shuiJing");
+        }, event => !!phaseOf(event), { silent: true });
+
+        on("tianMaLingKong", "player", "gongJiEnd", async (event, trigger, player) => {
+            player.addGongJi();
+        }, event => event.pxFallingStar && !event.gongJiMingZhong, {
+            group: id("markFallingStar")
+        });
+        on("markFallingStar", "player", "zhuixingAfter", async (event, trigger) => {
+            const attack = trigger.getTrigger();
+            if (attack) attack.pxFallingStar = true;
+        }, null, { silent: true });
+        on("zhongTa", "source", "chengShouShangHaiAfter", async (event, trigger, player) => {
+            await player.changeZhiLiao(1);
+        }, event => event.num > 0 && !event.unreal);
+
+        on("canYingZhuiSha", "player", "gongJiSheZhi", async (event, trigger, player) => {
+            const state = turnState(trigger, player);
+            if (!state.ambush) {
+                state.ambush = "first";
+                trigger.pxAmbushFirst = true;
+            } else if (state.ambush == "ready") {
+                state.ambush = "used";
+                trigger.wuFaYingZhan();
+            }
+        }, (event, player) => !event.yingZhan && phaseOf(event)?.player == player, {
+            silent: true,
+            group: id("markAmbushMiss")
+        });
+        on("markAmbushMiss", "player", "gongJiEnd", async (event, trigger, player) => {
+            if (!trigger.gongJiMingZhong) turnState(trigger, player).ambush = "ready";
+        }, event => event.pxAmbushFirst, { silent: true });
+        on("suiGuLianJi", "player", "tiGuAfter", async (event, trigger, player) => {
+            await player.addNengLiang("baoShi");
+        });
+
+        on("shengHuiPuZhao", "player", "shengGuangShanYaoBegin", async (event, trigger) => {
+            trigger.setContent(async function (event, trigger, player) {
+                const selected = new Set();
+                for (let i = 0; i < 5; i++) {
+                    const eligible = target => target.side == player.side && target.countEmptyZhiLiao() > 0 &&
+                        (selected.size < 3 || selected.has(target));
+                    if (!game.hasPlayer(eligible)) break;
+                    const result = await player.chooseTarget(true, "圣辉普照：分配1点【治疗】",
+                        (card, player, target) => eligible(target))
+                        .set("ai", target => get.zhiLiaoEffect(target, 1)).forResult();
+                    const target = result.targets?.[0];
+                    if (!target) break;
+                    selected.add(target);
+                    await target.changeZhiLiao(1, player);
+                }
+            });
+        });
+        define("shengTangJiangLin", { global: id("alliedTreatmentLimit") });
+        lib.skill[id("alliedTreatmentLimit")] = {
+            mod: {
+                maxZhiLiao(player, num) {
+                    if (game.hasPlayer(current => current.side == player.side && active(current, "shengTangJiangLin"))) return num + 2;
+                }
+            }
+        };
+
+        on("tanYuHuiShou", "global", "discardAfter", async (event, trigger, player) => {
+            const cards = trigger.cards.filter(card => ["anMie", "shengGuang"].includes(get.name(card)) && get.position(card, true) == "d");
+            if (cards.length) await player.gain(cards, "gain2");
+        }, (event, player) => {
+            const cast = event.getParent("tanLanZhiXin", true);
+            return cast && cast.player == player && cast.target == event.player &&
+                event.getParent().name == "chooseToDiscard" && Array.isArray(event.cards);
+        });
+        on("yanMieHeXin", "global", "changeShiQiAfter", async (event, trigger) => {
+            const cast = trigger.getParent("wanWuYanMie");
+            cast.pxMoraleRecovery = (cast.pxMoraleRecovery || 0) + moraleLoss(trigger);
+        }, (event, player) => event.side != player.side && event.num < 0 && event.cause == "damage" &&
+            damageOf(event)?.source == player && event.getParent("wanWuYanMie", true)?.player == player, {
+            silent: true,
+            group: id("healAnnihilationMorale")
+        });
+        on("healAnnihilationMorale", "player", "wanWuYanMieAfter", async (event, trigger, player) => {
+            await player.changeShiQi(trigger.pxMoraleRecovery);
+        }, event => event.pxMoraleRecovery > 0);
+
+        on("leiDiJiaoMing", "player", "phaseBegin", async (event, trigger, player) => {
+            const cards = player.getCards("h");
+            await player.discard(cards);
+            await player.draw(cards.length);
+        }, (event, player) => player.countCards("h") > 0 &&
+            !player.countCards("h", card => ["lei", "di"].includes(get.xiBie(card))));
+        on("xueYiHuiXiang", "player", "shiXueZhiXinAfter", async (event, trigger, player) => {
+            await player.changeZhiLiao(2);
+        });
+
+        on("shiShiJingJie", "player", "gongJiEnd", async (event, trigger, player) => {
+            turnState(trigger, player).firstMiss = true;
+            await player.changeZhiLiao(1);
+        }, (event, player) => {
+            const phase = phaseOf(event);
+            return phase?.player == player && !event.yingZhan && !event.gongJiMingZhong &&
+                !turnState(event, player).firstMiss;
+        });
+        on("yingYanSuoDing", "player", "jingZhunJuJi_wuFaYingZhanBegin", async (event, trigger) => {
+            trigger.getTrigger()?.changeDamageNum(1);
+        });
+
+        on("zhengJunLing", "player", "yiZhengAfter", async (event, trigger, player) => {
+            await player.changeZhiLiao(1);
+            if (trigger.target) await trigger.target.changeZhiLiao(1, player);
+        });
+        on("fengLeiXiangJi", "player", "jiFengZhouYuAfter", async (event, trigger, player) => {
+            const state = turnState(trigger, player);
+            state.stormStacks = (state.stormStacks || 0) + 1;
+        }, event => !!phaseOf(event), { group: id("spendStormStacks") });
+        on("spendStormStacks", "player", "gongJiSheZhi", async (event, trigger, player) => {
+            const state = turnState(trigger, player);
+            trigger.changeDamageNum(state.stormStacks);
+            delete state.stormStacks;
+        }, (event, player) => !event.yingZhan && turnState(event, player)?.stormStacks > 0 &&
+            ["feng", "lei"].includes(get.xiBie(event.card)));
+
+        on("niLinGuanQiang", "player", "shouDaoShangHai", async (event, trigger) => {
+            trigger.setDamageNum(1);
+        }, (event, player) => directDamageFrom(event, "xiaoTianLongQiang", player), { firstDo: true });
+        on("longQiZhengZhen", "player", "juLongBenTengAfter", async (event, trigger, player) => {
+            player.addGongJiOrFaShu();
+        });
+
+        define("kuiJianChaLu", {});
+        on("moRiYuYan", "player", "gongJiSheZhi", async (event, trigger, player) => {
+            trigger.changeDamageNum(player.countCards("s", card => card.hasGaintag("预兆") && get.xiBie(card) == get.xiBie(trigger.card)));
+        }, event => !!event.card, { silent: true });
+
+        on("jianYingShuangZou", "source", "zaoChengShangHai", async (event, trigger) => {
+            trigger.changeDamageNum(1);
+        }, (event, player) => directDamageFrom(event, "weiJianErSheng", player));
+        on("ruZhenZhiWu", "player", "xingDongBegin", async (event, trigger, player) => {
+            await player.draw(player.getHandcardLimit() - player.countCards("h"));
+        }, (event, player) => player.countCards("h") < player.getHandcardLimit());
+
+        on("poFuYiJi", "source", "gongJiMingZhong", async (event, trigger) => {
+            trigger.changeDamageNum(1);
+        }, event => event.pxRestriction, { group: [id("markRestriction"), id("shareRestrictionDamage")] });
+        on("markRestriction", "player", "zhiYueZhiHuanAfter", async (event, trigger) => {
+            const attack = attackOf(trigger);
+            if (attack) attack.pxRestriction = true;
+        }, null, { silent: true });
+        on("shareRestrictionDamage", "player", "zhiYueZhiHuan_weiMingZhongAfter", async (event, trigger, player) => {
+            const miss = trigger.getTrigger();
+            const attack = miss && attackOf(miss);
+            const target = miss?.player || attack?.targets?.[0];
+            if (target && target != player) await target.faShuDamage(4, player);
+        });
+        on("yiShenZhuQuan", "player", "drawBegin", async (event, trigger) => {
+            trigger.shiQiXiaJiang = false;
+        }, event => event.getParent().name == "sheShenZhiDao", { silent: true });
+
+        on("poSuiYuGuang", "player", "xieMoXiaoSanAfter", async (event, trigger, player) => {
+            await player.changeZhiLiao(1);
+        });
+        on("jingShiHuiHuan", "player", "jingHuaDaDiAfter", async (event, trigger, player) => {
+            player.addFaShu();
+        });
+
+        define("xingMuZheGuang", {});
+        define("keWenXuFa", {});
+
+        on("canYeZhenHun", "player", "gongJiMingZhong", async (event, trigger) => {
+            trigger.changeDamageNum(2);
+        }, event => get.name(event.card) == "anMie", { group: id("darkHitAction") });
+        on("darkHitAction", "player", "gongJiEnd", async (event, trigger, player) => {
+            player.addGongJi();
+        }, event => event.gongJiMingZhong && get.name(event.card) == "anMie");
+        on("yiXianShiGuang", "player", "daChuPai", async (event, trigger, player) => {
+            await player.addNengLiang("shuiJing");
+        }, event => event.card && get.name(event.card) == "shengGuang");
+
+        define("jinWeiShiYan", {});
+        on("shouShiGuiHuan", "player", "gongJiEnd", async (event, trigger, player) => {
+            for (const target of game.filterPlayer(current => current.side == player.side)) {
+                await target.changeZhiLiao(1, player);
+            }
+        }, event => event.pxLastStand, { group: id("markLastStand") });
+        on("markLastStand", "player", "jueDiFanJiAfter", async (event, trigger) => {
+            const attack = trigger.getTrigger();
+            if (attack) attack.pxLastStand = true;
+        }, null, { silent: true });
+
+        define("shouGeZhouYin", {});
+        on("xuMingZhiFu", "player", "zhouFuAfter", async (event, trigger, player) => {
+            await player.changeZhiLiao(1);
+            if (player.countCards("h")) await player.chooseToDiscard("h", 1, true);
+        });
+
+        on("xieMuZheKou", "player", "wuTaiMoShuShiAfter", async (event, trigger, player) => {
+            const records = get.zhanJi(!player.side);
+            const gems = Math.min(trigger.pxConvertedCrystals, records.filter(type => type == "baoShi").length);
+            const crystals = Math.min(trigger.pxConvertedCrystals - gems, records.filter(type => type == "shuiJing").length);
+            if (gems) await player.changeZhanJi("baoShi", -gems, !player.side);
+            if (crystals) await player.changeZhanJi("shuiJing", -crystals, !player.side);
+        }, event => event.pxConvertedCrystals > 0, { group: id("countConvertedCrystals") });
+        on("countConvertedCrystals", "player", "changeZhanJiAfter", async (event, trigger) => {
+            const cast = trigger.getParent();
+            cast.pxConvertedCrystals = (cast.pxConvertedCrystals || 0) + trigger.num;
+        }, event => event.xingShi == "baoShi" && event.num > 0 &&
+            event.getParent().name == "wuTaiMoShuShi", { silent: true });
+        on("xiZhongCangRen", "source", "zaoChengShangHai", async (event, trigger) => {
+            trigger.changeDamageNum(1);
+        }, (event, player) => directDamageFrom(event, "xiaoChouDeBaXi", player));
+
+        on("wuXingYuJin", "player", "gongJiMingZhong", async (event, trigger, player) => {
+            await player.addNengLiang("baoShi");
+        });
+
+        function spellOf(event, player) {
+            return event.getParent(parent => parent.player == player && ((parent.name == "useSkill" &&
+                lib.skill[parent.skill]?.type == "faShu") || (parent.name == "useCard" && parent.type == "faShu")), true);
+        }
+
+        on("shiHunHuiLiu", "player", "faShuAfter", async (event, trigger, player) => {
+            player.addFaShu();
+        }, event => event.pxSpellDealtDamage && !event.pxSpellLostMorale, {
+            group: [id("markSpellDamage"), id("markSpellMorale")]
+        });
+        on("markSpellDamage", "source", "chengShouShangHaiAfter", async (event, trigger, player) => {
+            spellOf(trigger, player).pxSpellDealtDamage = true;
+        }, (event, player) => event.faShu && event.num > 0 && !event.unreal &&
+            event.player.side != player.side && !!spellOf(event, player), { silent: true });
+        on("markSpellMorale", "global", "changeShiQiAfter", async (event, trigger, player) => {
+            spellOf(trigger, player).pxSpellLostMorale = true;
+        }, (event, player) => event.num < 0 && moraleLoss(event) > 0 && event.side != player.side && event.cause == "damage" &&
+            damageOf(event)?.source == player && !!spellOf(event, player), { silent: true });
+
+        on("diMaiZaiQi", "player", "shengShengBuXiAfter", async (event, trigger, player) => {
+            player.storage.poXieZhan_enabled = true;
+        });
+        define("daDiJiaHu", {});
+        define("longXueNaiShou", {
+            mod: {
+                maxHandcard(player, num) {
+                    if (isNightmareAi(player) && player.isHengZhi()) return num + 2;
+                }
+            }
+        });
+        define("chuXingLongLin", {});
+
+        on("tongPaoHeSheng", "global", "discardAfter", async (event, trigger, player) => {
+            await trigger.player.changeZhiLiao(1, player);
+        }, (event, player) => {
+            const cast = event.getParent("zhanZhengGeYao", true);
+            const discard = event.getParent();
+            return cast?.player == player && event.player != player && event.player.side == player.side &&
+                discard.name == "chooseToDiscard" && discard.getParent() === cast && event.cards?.length > 0;
+        });
+        define("buMieFuGe", {});
+        on("bingJingRenFan", "source", "zaoChengShangHai", async (event, trigger, player) => {
+            trigger.changeDamageNum(1);
+            await player.addNengLiang("shuiJing");
+        }, (event, player) => directDamageFrom(event, "shuiJingDaoQiang", player) && event.num >= 2);
+        define("shuangHuanHuiNuan", {});
+
+        on("longYuQianZou", "player", "longZuZhenYanAfter", async (event, trigger, player) => {
+            if (player.storage.counttrigger) delete player.storage.counttrigger.longZuZhenYan;
+        }, null, { silent: true, group: [id("recordDragonDamage"), id("applyDragonDamage")] });
+        on("recordDragonDamage", "source", "chengShouShangHaiAfter", async (event, trigger, player) => {
+            const state = turnState(trigger, player);
+            state.dragonHits = (state.dragonHits || 0) + 1;
+        }, (event, player) => !event.faShu && event.num > 0 && !event.unreal &&
+            phaseOf(event)?.player == player, { silent: true });
+        on("applyDragonDamage", "player", "gongJiSheZhi", async (event, trigger, player) => {
+            // 抵消本体按布尔值计算的增伤，再使用实际造成伤害的次数。
+            const priorBonus = player.storage.damageGongJi ? 1 : 0;
+            trigger.changeDamageNum((turnState(trigger, player)?.dragonHits || 0) - priorBonus);
+        }, (event, player) => !event.yingZhan &&
+            (turnState(event, player)?.dragonHits > 0 || player.storage.damageGongJi), { silent: true, lastDo: true });
+        on("ningHunLieXi", "source", "zaoChengShangHai", async (event, trigger) => {
+            trigger.changeDamageNum(1);
+        }, (event, player) => directDamageFrom(event, "longHunNingShi_gongJi", player) &&
+            event.getParent().getTrigger()?.pxRefinedGaze, { group: id("markRefinedGaze") });
+        on("markRefinedGaze", "player", "changeZhanJiAfter", async (event, trigger) => {
+            const attack = trigger.getParent("longHunNingShi", true)?.getTrigger();
+            if (attack) attack.pxRefinedGaze = true;
+        }, event => event.xingShi == "baoShi" && event.num < 0 && !!event.getParent("longHunNingShi", true), { silent: true });
+
+        define("yiXianDengZui", {
+            mod: {
+                maxHandcardWuShi(player, num) {
+                    if (!isNightmareAi(player)) return;
+                    const adjust = _status.event?.getParent("tiaoZheng", true);
+                    if (adjust?.player == player && adjust.pxBladeHandSize > num) return adjust.pxBladeHandSize;
+                }
+            }
+        });
+        on("shuRen", "player", "damageBegin", async (event, trigger) => {
+            trigger.setDamageNum(0);
+        }, (event, player) => directDamageFrom(event, "wuJinZhiRen", player), { firstDo: true });
+
+        on("jingJieHuanChong", "player", "shouDaoShangHai", async (event, trigger) => {
+            trigger.shiQiXiaJiang = false;
+        }, (event, player) => ["huanXiangChongJi", "xinLingFengBao"].some(name => directDamageFrom(event, name, player)), { silent: true });
+        on("zhenXiangDeDaiJia", "player", ["huanXiangChongJiAfter", "xinLingFengBaoAfter"], async (event, trigger, player) => {
+            await player.addNengLiang("shuiJing");
+        }, event => {
+            if (event.effect != "选项一" || event.tongXi || event.allFaShu || !event.cards?.length) return false;
+            if (event.name == "xinLingFengBao") return event.cards.every(card => get.type(card) == "faShu");
+            return event.cards.every(card => get.xiBie(card) == get.xiBie(event.cards[0]));
+        });
+
+        on("poXiaoJieJin", "player", ["yuanGuJinZhiAfter", "gai_yuanGuJinZhiAfter"], async (event, trigger, player) => {
+            const seal = trigger.name == "gai_yuanGuJinZhi" ? "gai_longKuangMiSuo" : "longKuangMiSuo";
+            const flame = trigger.name == "gai_yuanGuJinZhi" ? "gai_baiWanLongYan" : "baiWanLongYan";
+            const pairs = [[seal, flame], ["longMaiShuFu", "longWangZhiLi"], ["longYuFengYin", "longShenEnHui"], ["yuLongJieJie", "shengLongWeiYa"]];
+            for (const [closed, opened] of pairs) {
+                player.storage.longZuFuXing_removed.add(opened);
+                await player.setZhiShiWu(closed, 0);
+                await player.setZhiShiWu(opened, 1);
+            }
+        });
+        on("longYanHuXin", "player", "tiLian", async (event, trigger, player) => {
+            const links = trigger.links.slice();
+            const records = get.zhanJi(player.side);
+            const gems = Math.min(links.filter(type => type == "baoShi").length, records.filter(type => type == "baoShi").length);
+            const crystals = Math.min(links.filter(type => type == "shuiJing").length, records.filter(type => type == "shuiJing").length);
+            trigger.links = [];
+            if (gems) await player.removeZhanJi("baoShi", gems);
+            if (crystals) await player.removeZhanJi("shuiJing", crystals);
+            if (gems || crystals) await player.changeShiQi(gems + crystals);
+        }, event => Array.isArray(event.links) && event.links.length > 0, { lastDo: true });
+
+        const groups = [
+            ["youXia", "chuanLinZhuiLie", "fengHuoZhuRi"],
+            ["tianmaqishi", "tianMaLingKong", "zhongTa"],
+            ["shengtangcike", "canYingZhuiSha", "suiGuLianJi"],
+            ["dasiji", "shengHuiPuZhao", "shengTangJiangLin"],
+            ["lianjinshushi", "tanYuHuiShou", "yanMieHeXin"],
+            ["xuetianshi", "leiDiJiaoMing", "xueYiHuiXiang"],
+            ["shouwangzhe", "shiShiJingJie", "yingYanSuoDing"],
+            ["fengbaozhizhengguan", "zhengJunLing", "fengLeiXiangJi"],
+            ["longqitongshuai", "niLinGuanQiang", "longQiZhengZhen"],
+            ["zhanXingJia", "kuiJianChaLu", "moRiYuYan"],
+            ["jianwuzhe", "jianYingShuangZou", "ruZhenZhiWu"],
+            ["wudoujia", "poFuYiJi", "yiShenZhuQuan"],
+            ["qumozhe", "poSuiYuGuang", "jingShiHuiHuan"],
+            ["xingwenshi", "xingMuZheGuang", "keWenXuFa"],
+            ["anzhiwangnv", "canYeZhenHun", "yiXianShiGuang"],
+            ["huangjiashiwei", "jinWeiShiYan", "shouShiGuiHuan"],
+            ["zhoushushi", "shouGeZhouYin", "xuMingZhiFu"],
+            ["beifangzhuzhe", "xieMuZheKou", "xiZhongCangRen"],
+            ["youhunfashi", "wuXingYuJin", "shiHunHuiLiu"],
+            ["dadiwushi", "diMaiZaiQi", "daDiJiaHu"],
+            ["longzhiqiyuezhe", "longXueNaiShou", "chuXingLongLin"],
+            ["zhangejisi", "tongPaoHeSheng", "buMieFuGe"],
+            ["shuangxuegongzhu", "bingJingRenFan", "shuangHuanHuiNuan"],
+            ["longyuzhe", "longYuQianZou", "ningHunLieXi"],
+            ["caijuezhe", "yiXianDengZui", "shuRen"],
+            ["xinlingsushi", "jingJieHuanChong", "zhenXiangDeDaiJia"],
+            ["zhenLongNvWang", "poXiaoJieJin", "longYanHuXin"],
+        ];
+        for (const [character, first, second] of groups) {
+            const variants = Object.keys(nightmareCharacterImageAliases).filter(variant => nightmareCharacterImageAliases[variant] == character);
+            registerNightmareSkills([character, ...variants], [id(first), id(second)]);
+        }
+    }
+
+    function patchPoXiaoNightmareSkills() {
+        function active(player, name) {
+            return isNightmareAi(player) && player.hasSkill("nightmare_px_" + name);
+        }
+
+        function replaceAsyncContent(skillName, trait, content) {
+            const skill = lib.skill[skillName];
+            if (!markPatched(skill, "poXiaoContent")) return;
+            const original = skill.content;
+            skill.content = async function (event, trigger, player) {
+                if (active(player, trait)) return content(event, trigger, player);
+                return original.apply(this, arguments);
+            };
+        }
+
+        replaceAsyncContent("zhanPuWeiLai", "kuiJianChaLu", async function (event, trigger, player) {
+            const cards = get.cards(4);
+            await player.showHiddenCards(cards, "展示预兆牌");
+            game.cardsGotoOrdering(cards);
+            for (const card of cards) {
+                game.log(player, "翻开", card, "作为【预兆】");
+                game.broadcastAll(function (card) {
+                    ui.cardPile.insertBefore(card, ui.cardPile.firstChild);
+                    card.style.display = "block";
+                    card.style.transform = "none";
+                }, card);
+                player.loseToSpecial([card], "预兆", player);
+                const suit = get.xiBie(card);
+                if (suit == "shui") await event.trigger("yuZhaoCardAdded");
+                else if (suit == "guang" || suit == "an") await event.trigger("guangAnYuZhaoCardAdded");
+            }
+        });
+
+        const guard = lib.skill.xingChenShouHu;
+        if (markPatched(guard, "poXiaoGuardCost")) {
+            const original = guard.cost;
+            guard.cost = async function (event, trigger, player) {
+                if (!active(player, "xingMuZheGuang")) return original.apply(this, arguments);
+                if (trigger.num < 1) {
+                    event.result = { bool: false };
+                    return;
+                }
+                event.result = await player.chooseCard("h", [1, trigger.num], card => get.xiBie(card) == "shui")
+                    .set("prompt", "星幕折光：每弃置1张水系牌，本次伤害-1")
+                    .set("ai", card => 6 - get.value(card)).forResult();
+            };
+        }
+        replaceAsyncContent("xingChenShouHu", "xingMuZheGuang", async function (event, trigger, player) {
+            const cards = (event.cards || []).slice(0, trigger.num);
+            if (!cards.length) return;
+            await player.discard(cards).set("showCards", true);
+            trigger.changeDamageNum(-cards.length);
+        });
+
+        replaceAsyncContent("mingYunDiaoKe", "keWenXuFa", async function (event, trigger, player) {
+            const giver = event.target;
+            const giveCount = Math.min(2, giver.countCards("h"));
+            if (giveCount > 0) {
+                const cards = await giver.chooseCard("h", "选择交给星纹师的牌", giveCount, true).forResultCards();
+                await giver.give(cards, player);
+            }
+            await giver.addNengLiang("baoShi");
+            const lendCount = Math.min(2, player.countCards("h"));
+            if (lendCount > 0) {
+                const cards = await player.chooseCard("h", "选择交给队友的牌", lendCount, true).forResultCards();
+                const result = await player.chooseTarget(true, "选择1名队友获得这些牌",
+                    (card, player, target) => target != player && target.side == player.side)
+                    .set("ai", target => get.attitude(player, target) + target.countEmptyNengLiang()).forResult();
+                const receiver = result.targets?.[0];
+                if (receiver) {
+                    await player.give(cards, receiver);
+                    await receiver.addNengLiang("baoShi");
+                }
+            }
+            await player.changeZhanJi("baoShi", 1, player.side);
+        });
+
+        replaceAsyncContent("shenShengHuWei", "jinWeiShiYan", async function (event, trigger, player) {
+            await trigger.player.changeZhiLiao(2, player);
+        });
+
+        replaceAsyncContent("lingHunShouGe", "shouGeZhouYin", async function (event, trigger, player) {
+            await player.discard(event.cards).set("showCards", true);
+            const targets = [trigger.target];
+            if (game.hasPlayer(target => target != trigger.target && target.side != player.side)) {
+                const result = await player.chooseTarget("收割咒印：可以额外选择1名对手",
+                    (card, player, target) => target != trigger.target && target.side != player.side)
+                    .set("ai", target => Math.max(0.1, get.damageEffect2(target, player, 1))).forResult();
+                if (result.targets?.[0]) targets.push(result.targets[0]);
+            }
+            for (const target of targets) {
+                const choices = ["造成1点法术伤害"];
+                if (target.hasNengLiang("baoShi")) choices.push("移除1颗宝石");
+                if (target.hasNengLiang("shuiJing")) choices.push("移除1颗水晶");
+                const choice = choices.length == 1 ? choices[0] : await player.chooseControl(choices)
+                    .set("prompt", "灵魂收割：选择对" + get.translation(target) + "结算的效果")
+                    .set("ai", () => get.damageEffect2(target, player, 1) > 1 ? 0 : 1).forResult("control");
+                if (choice == "移除1颗宝石") await target.removeNengLiang("baoShi");
+                else if (choice == "移除1颗水晶") await target.removeNengLiang("shuiJing");
+                else await target.faShuDamage(1, player);
+            }
+        });
+
+        const gaia = lib.skill.gaiYaHuaShen_clear;
+        if (markPatched(gaia, "poXiaoGaia")) {
+            const original = gaia.filter;
+            gaia.filter = function (event, player) {
+                return !active(player, "daDiJiaHu") && original.apply(this, arguments);
+            };
+        }
+
+        replaceAsyncContent("yingXiongZhanGe", "buMieFuGe", async function (event, trigger, player) {
+            await player.removeBiShaBaoShi();
+            for (const target of game.filterPlayer(current => current.side == player.side)) {
+                if (!target.hasZhiShiWu("xiWangZhiGe")) {
+                    await target.addSkill("xiWangZhiGe");
+                    await target.addZhiShiWu("xiWangZhiGe");
+                    target.update();
+                }
+            }
+            player.addGongJi();
+        });
+        const song = lib.skill.yingXiongZhanGe;
+        if (markPatched(song, "poXiaoChorusTarget")) {
+            const originalTarget = song.filterTarget;
+            song.filterTarget = function (card, player, target) {
+                if (active(player, "buMieFuGe")) return target.side == player.side;
+                return typeof originalTarget == "function" ? originalTarget.apply(this, arguments) : originalTarget;
+            };
+        }
+
+        replaceAsyncContent("shuangYuZhiHuan", "shuangHuanHuiNuan", async function (event, trigger, player) {
+            await player.removeBiShaShuiJing();
+            for (const target of game.filterPlayer(current => current.side == player.side)) {
+                await target.changeZhiLiao(2, target.zhiLiao + 2, player);
+            }
+            player.addGongJiOrFaShu();
+        });
+
+        for (const skillName of ["songZhongDaoFeng", "gai_songZhongDaoFeng"]) {
+            replaceAsyncContent(skillName, "yiXianDengZui", async function (event, trigger, player) {
+                await player.removeBiShaShuiJing();
+                if (!trigger.target) return;
+                const difference = trigger.target.countCards("h") - player.countCards("h");
+                if (difference > 0) {
+                    const adjust = game.createEvent("tiaoZheng", false);
+                    adjust.player = player;
+                    adjust.num = difference;
+                    adjust.pxBladeHandSize = trigger.target.countCards("h");
+                    adjust.setContent("tiaoZheng_draw");
+                    await adjust;
+                } else if (difference < 0) {
+                    await player.tiaoZheng_chooseToDiscard(-difference, true);
+                }
+                if (player.countCards("h") <= trigger.target.countCards("h")) trigger.changeDamageNum(1);
+                if (player.countCards("h") >= trigger.target.countCards("h")) trigger.wuFaYingZhan();
+            });
+        }
     }
 
     function getHelper() {
@@ -2353,6 +3031,9 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             function isAiControlled(player) {
                 return !!player && !isHumanControlled(player);
             }
+            function convertsRefineToMorale(player) {
+                return !!player && isNightmareAi(player) && player.hasSkill("nightmare_px_longYanHuXin");
+            }
             function canFullRefine(player) {
                 if (!player) return false;
                 var records = typeof get.zhanJi == "function" ? (get.zhanJi(player.side) || []) : [];
@@ -2376,6 +3057,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 };
             }
             function isUsefulRefineRecord(player, record) {
+                if (convertsRefineToMorale(player)) return record == "shuiJing" || record == "baoShi";
                 var needs = resourceNeeds(player);
                 if (needs.baoShi && !needs.shuiJing) return record == "baoShi";
                 if (needs.shuiJing) return record == "shuiJing" || record == "baoShi";
@@ -2423,6 +3105,9 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             refine.ai.order = function (item, player) {
                 if (helper.shouldClearElfBlessings(player)) return 0;
                 if (!canFullRefine(player)) return 0;
+                if (convertsRefineToMorale(player)) {
+                    return get.shiQi(player.side) < get.shiQiMax(player.side) ? 4.4 : 0;
+                }
                 return typeof oldRefineOrder == "function" ? oldRefineOrder.apply(this, arguments) : (typeof oldRefineOrder == "number" ? oldRefineOrder : 2);
             };
             refine.ai.result = refine.ai.result || {};
@@ -2430,6 +3115,9 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             refine.ai.result.player = function (player) {
                 if (helper.shouldClearElfBlessings(player)) return -100;
                 if (!canFullRefine(player)) return -100;
+                if (convertsRefineToMorale(player)) {
+                    return get.shiQi(player.side) < get.shiQiMax(player.side) ? 2 : -100;
+                }
                 return typeof oldRefineResultPlayer == "function" ? oldRefineResultPlayer.apply(this, arguments) : (typeof oldRefineResultPlayer == "number" ? oldRefineResultPlayer : 1);
             };
         }
@@ -9314,7 +10002,12 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             ["shenMiFuBi"],
             ["xinYueZhang", "prompt2", true],
             ["xinYueZhang", "content", true],
-            ["tianPing", "addPai", true]
+            ["tianPing", "addPai", true],
+            ["shenYu", "content", true],
+            ["sheZui", "content", true],
+            ["niuQuLianJie", "content", true],
+            ["ruMeng", "content", true],
+            ["guShenJieLv", "mod.maxHandcardFinal", true]
         ];
         var missingDependencies = secondBatchDependencies.filter(function (item) {
             return item[2] ? !hasSkillFunction(item[0], item[1]) : !hasSkillPath(item[0], item[1]);
@@ -10261,6 +10954,61 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
         });
         register("moGongEX", ["nightmare_shenFengJiaoZhun", "nightmare_wuShiYiDao"]);
 
+        addSkill("nightmare_qianChengHuiXiang", { charlotte: true, popup: false });
+        addSkill("nightmare_sheZuiEnDian", { charlotte: true, popup: false });
+        addSkill("nightmare_mengZhaoHuiXiang", { charlotte: true, popup: false });
+        addSkill("nightmare_mengJingBiHu", { charlotte: true, popup: false });
+        register("daZuiSiJiao", ["nightmare_qianChengHuiXiang", "nightmare_sheZuiEnDian"]);
+        register("guShenJiSi", ["nightmare_mengZhaoHuiXiang", "nightmare_mengJingBiHu"]);
+
+        var shenYuSkill = lib.skill.shenYu;
+        if (shenYuSkill && markPatched(shenYuSkill, "nightmareDevotionEcho")) {
+            var originalShenYuContent = shenYuSkill.content;
+            shenYuSkill.content = async function (event, trigger, player) {
+                await originalShenYuContent.apply(this, arguments);
+                if (player.hasSkill("nightmare_qianChengHuiXiang")) {
+                    await player.addZhiShiWu("daZuiQianCheng", 2);
+                }
+            };
+        }
+        var sheZuiSkill = lib.skill.sheZui;
+        if (sheZuiSkill && markPatched(sheZuiSkill, "nightmareSheZuiGrace")) {
+            var originalSheZuiContent = sheZuiSkill.content;
+            sheZuiSkill.content = async function (event, trigger, player) {
+                await originalSheZuiContent.apply(this, arguments);
+                if (player.hasSkill("nightmare_sheZuiEnDian")) await player.addNengLiang("shuiJing", 1);
+            };
+        }
+        var niuQuLianJieSkill = lib.skill.niuQuLianJie;
+        if (niuQuLianJieSkill && markPatched(niuQuLianJieSkill, "nightmareDreamEcho")) {
+            var originalNiuQuLianJieContent = niuQuLianJieSkill.content;
+            niuQuLianJieSkill.content = async function (event, trigger, player) {
+                await originalNiuQuLianJieContent.apply(this, arguments);
+                if (player.hasSkill("nightmare_mengZhaoHuiXiang")) {
+                    await player.addNengLiang("shuiJing", 1);
+                }
+            };
+        }
+        var ruMengSkill = lib.skill.ruMeng;
+        if (ruMengSkill && markPatched(ruMengSkill, "nightmareDreamEcho")) {
+            var originalRuMengContent = ruMengSkill.content;
+            ruMengSkill.content = async function (event, trigger, player) {
+                await originalRuMengContent.apply(this, arguments);
+                if (player.hasSkill("nightmare_mengZhaoHuiXiang")) {
+                    await player.addNengLiang("shuiJing", 1);
+                }
+            };
+        }
+        var guShenJieLvSkill = lib.skill.guShenJieLv;
+        if (guShenJieLvSkill && guShenJieLvSkill.mod && markPatched(guShenJieLvSkill, "nightmareDreamHandLimit")) {
+            var originalGuShenHandLimit = guShenJieLvSkill.mod.maxHandcardFinal;
+            guShenJieLvSkill.mod.maxHandcardFinal = function (player, num) {
+                var result = originalGuShenHandLimit.apply(this, arguments);
+                if (player.hasSkill("nightmare_mengJingBiHu") && player.hasSkill("mengZhao_jiLeMengJing")) return result + 2;
+                return result;
+            };
+        }
+
         // 只有所有定义和原技能补丁都成功执行后才标记完成。
         // 这样即使角色包延迟加载，也可以在后续 phaseBefore/gameStart 再次尝试。
         lib._xingBeiNightmareSkillsSecondBatchDefined = true;
@@ -10346,7 +11094,9 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             { character: "daiDuoShaoNv", nightmare: "nightmare_rangBieRenGan", skills: ["rangWoTangPing", "xiangYongMoDan", "buXiangTiLian", "zaiShuiYiXia"], order: 0.9, result: 0.8 },
             { character: "jiDuShaoNv", nightmare: "nightmare_suanYiShangTou", skills: ["cuYiXiuXin", "xuRongZhangWo", "xiangSiBing", "jiDuZhuiFang"], order: 1.4, result: 1.2 },
             { character: "jianZhiZi", nightmare: "nightmare_shiYanBiDa", skills: ["fengZhiJian", "jianShouShiYan", "jianCanYing"], order: 1.7, result: 1.4 },
-            { character: "moGongEX", nightmare: "nightmare_wuShiYiDao", skills: ["shenFengShi", "jiFengZhuiShe", "gongShenHouBu", "juJi"], order: 1.8, result: 1.5 }
+            { character: "moGongEX", nightmare: "nightmare_wuShiYiDao", skills: ["shenFengShi", "jiFengZhuiShe", "gongShenHouBu", "juJi"], order: 1.8, result: 1.5 },
+            { character: "daZuiSiJiao", nightmare: "nightmare_qianChengHuiXiang", skills: ["xinYangZhiJia", "shuLingQuanBing"], order: 0.8, result: 0.7 },
+            { character: "guShenJiSi", nightmare: "nightmare_mengZhaoHuiXiang", skills: ["ruMeng"], order: 0.9, result: 0.8 }
         ];
         secondBatchPlans.forEach(function (plan) {
             plan.skills.forEach(function (skill) {
@@ -10873,17 +11623,22 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
         }
     }
 
+    function installNightmarePortraits() {
+        installDefaultCharacterImages();
+        patchCharacterDialogPortraitRefresh();
+        patchCharacterButtonPortraitRefresh();
+        patchPlayerReinitPortraitRefresh();
+    }
+
     function applyShiZhouNianAiPatch() {
         if (!lib.skill) return;
         // 本次运行由噩梦扩展提供AI；独立AI扩展不得再次覆盖。
         lib.xingBeiNightmareAiProviderActive = true;
         patchMandatoryAiActions();
-        installDefaultCharacterImages();
-        patchCharacterDialogPortraitRefresh();
-        patchCharacterButtonPortraitRefresh();
-        patchPlayerReinitPortraitRefresh();
         defineNightmareSkills();
         defineSecondBatchNightmareSkills();
+        definePoXiaoNightmareSkills();
+        patchPoXiaoNightmareSkills();
         patchSecondBatchNightmareAi();
         installNightmareInfrastructure();
         var helper = getHelper();
@@ -11205,16 +11960,19 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 
     return {
         name: extensionName,
-        version: "1.9",
+        version: "1.10",
         editable: false,
         arenaReady: function () {
+            installNightmarePortraits();
             applyShiZhouNianAiPatch();
         },
         content: function () {
+            installNightmarePortraits();
             applyShiZhouNianAiPatch();
         },
         precontent: function () {
             installNightmareSplashImages();
+            installNightmarePortraits();
             registerPveMode();
             applyShiZhouNianAiPatch();
         },
