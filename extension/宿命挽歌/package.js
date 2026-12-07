@@ -10,7 +10,6 @@ extension["宿命挽歌"]={
     "LICENSE",
     "package.js",
     "extension.js",
-    "tests/hidden-dragon.cjs",
     "zhaoLingEr.jpg",
     "zhaoLingEr_mengShe.webp",
     "liXiaoYao.jpg",

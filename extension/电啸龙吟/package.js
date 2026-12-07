@@ -40,13 +40,7 @@ extension["电啸龙吟"]={
     "audio/skill/yongChuTaFei/yuanShengYao.mp3",
     "audio/action/yongChuTaFei/gouMai.mp3",
     "audio/action/yongChuTaFei/heCheng.mp3",
-    "audio/action/yongChuTaFei/tiLian.mp3",
-    "audio/skill/naiLong/woShiNaiLong.mp3",
-    "audio/skill/naiLong/buShiZhuangTangShiZhenTang.mp3",
-    "audio/skill/naiLong/naiLongDaXiao.mp3",
-    "audio/action/naiLong/gouMai.mp3",
-    "audio/action/naiLong/heCheng.mp3",
-    "audio/action/naiLong/tiLian.mp3"
+    "audio/action/yongChuTaFei/tiLian.mp3"
 ],
     size:"2.15MB"
 };
