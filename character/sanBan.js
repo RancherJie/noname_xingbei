@@ -25,7 +25,7 @@ game.import('character',function(lib,game,ui,get,ai,_status){
             san_yingLingRenXing:['yingLingRenXing_name','yongGroup',4,['zhanWenZhangWo','nuHuoYaZhi','zhanWenSuiJi','moWenRongHe','san_fuWenGaiZao','shuangChongHuiXiang','zhanWen','moWen'],['character:yingLingRenXing']],
             san_moQiang:['moQiang_name','huanGroup',4,['san_anZhiJieFang','huanYingXingChen','heiAnShuFu','anZhiZhangBi','chongYing','qiHeiZhiQiang'],['character:moQiang']],
             san_yinYouShiRen:['yinYouShiRen_name','huanGroup','4/5',['san_chenLunXieZouQu','san_buXieHeXian','geYongTianFu','baoFengQianZouQu','san_yongHengYueZhangX','san_xiWangFuGeQu','san_lingGan'],['character:yinYouShiRen']],
-            san_yongZhe:['yongZhe_name','xueGroup','4/5',['yongZheZhiXin','san_nuHou','jinPiLiJin','san_mingJingZhiShui','tiaoXin','jinDuanZhiLi','san_siDou','nuQi','zhiXing'],['character:yongZhe']],
+            san_yongZhe:['yongZhe_name','xueGroup','4/5',['yongZheZhiXin','san_nuHou','jinPiLiJin','san_mingJingZhiShui','san_tiaoXin','jinDuanZhiLi','san_siDou','nuQi','zhiXing'],['character:yongZhe']],
             san_wenYiFaShi:['wenYiFaShi_name','huanGroup','3/4',['buXiu','shengDu','san_wenYi','siWangZhiChu','juDuXinXing'],['character:wenYiFaShi']],
 		},
 
@@ -1161,7 +1161,164 @@ game.import('character',function(lib,game,ui,get,ai,_status){
                 inherit:'wenYi',
                 group:[],
             },
+
+            san_tiaoXin:{
+                type: 'faShu',
+                enable: 'faShu',
+                filter: function (event, player) {
+                    var bool = game.hasPlayer(function (current) {
+                        return player.side != current.side && current.hasZhiShiWu('san_tiaoXinX');
+                    });
+                    return player.hasZhiShiWu('nuQi') && !bool;
+                },
+                selectTarget: 1,
+                filterTarget: function (card, player, target) {
+                    return player.side != target.side;
+                },
+                content: async function (event, trigger, player) {
+                    await player.removeZhiShiWu('nuQi');
+                    await player.addZhiShiWu('zhiXing');
+                    var target = event.target;
+                    if (!target.hasSkill('san_tiaoXinX')) {
+                        target.addSkill('san_tiaoXinX');
+                    }
+                    await target.addZhiShiWu('san_tiaoXinX');
+                    target.storage.san_tiaoXinX_player = player;
+                },
+                ai: {
+                    order: 3.8,
+                    result: {
+                        target: -1,
+                    }
+                }
+            },
+            san_tiaoXinX: {
+                intro: {
+                    name: "(专)[法术]挑衅",
+                    content: '你在下个行动阶段必须且只能主动攻击勇者，否则你跳过该行动阶段，触发后移除此牌。',
+                    nocount: true,
+                },
+                onremove: 'storage',
+                markimage: 'image/card/zhuanShu/tiaoXin.png',
+
+                filterx: function (event, player, num) {
+                    //无可启动技，跳过启动前后挑衅
+                    if (event.name == 'xingDong' && num == 1) {
+                        if (event.canQiDong == false) return false;
+                    }
+                    return player.hasZhiShiWu('san_tiaoXinX');
+                },
+                filter: function (event, player) {
+                    return lib.skill.san_tiaoXinX.filterx(event, player);
+                },
+                enable: 'wuFaXingDong',
+                type: 'wuFaXingDong',
+                content: function () {
+                    player.removeZhiShiWu('san_tiaoXinX')
+                    var evt = _status.event.getParent('xingDong');
+                    if (evt && evt.name == 'xingDong') {
+                        evt.skipped = true;
+                    }
+                    player.removeSkill('san_tiaoXinX');
+                },
+                group: ['san_tiaoXinX_qiDongQian', 'san_tiaoXinX_qiDongHou', 'san_tiaoXinX_sheZhi', 'san_tiaoXinX_yiChu', 'san_tiaoXinX_wuFaXingDong'],
+                subSkill: {
+                    qiDongQian: {
+                        trigger: { player: 'qiDong' },
+                        priority: 2,
+                        filter: function (event, player) {
+                            return lib.skill.san_tiaoXinX.filterx(event, player, 1);
+                        },
+                        direct: true,
+                        content: async function (event, trigger, player) {
+                            var list = ['继续回合', '跳过回合'];
+                            var control = await player.chooseControl(list).set('prompt', '启动前：你被挑衅了').forResultControl();
+                            if (control == '跳过回合') {
+                                await player.removeZhiShiWu('san_tiaoXinX')
+                                player.removeSkill('san_tiaoXinX');
+                                trigger.cancel();
+                            }
+                        },
+                    },
+                    qiDongHou: {
+                        trigger: { player: 'qiDong' },
+                        priority: -1,
+                        filter: function (event, player) {
+                            return lib.skill.san_tiaoXinX.filterx(event, player, 1);
+                        },
+                        direct: true,
+                        content: async function (event, trigger, player) {
+                            var list = ['继续回合', '跳过回合'];
+                            var control = await player.chooseControl(list).set('prompt', '启动后：你被挑衅了').forResultControl();
+                            if (control == '跳过回合') {
+                                await player.removeZhiShiWu('san_tiaoXinX')
+                                player.removeSkill('san_tiaoXinX');
+                                trigger.cancel();
+                            }
+                        },
+                    },
+                    sheZhi: {
+                        trigger: { player: 'xingDongBegin' },
+                        lastDo: true,
+                        direct: true,
+                        filter: function (event, player) {
+                            return lib.skill.san_tiaoXinX.filterx(event, player);
+                        },
+                        content: function () {
+                            trigger.canTeShu = false;
+                            player.addTempSkill('san_tiaoXinX_xianZhi');
+                        },
+                    },
+                    yiChu: {
+                        trigger: { player: 'xingDongAfter' },
+                        filter: function (event, player) {
+                            return lib.skill.san_tiaoXinX.filterx(event, player);
+                        },
+                        direct: true,
+                        content: async function (event, trigger, player) {
+                            await player.removeZhiShiWu('san_tiaoXinX')
+                            player.removeSkill('san_tiaoXinX');
+                        },
+                    },
+                    xianZhi: {
+                        init: function (player, skill) {
+                            player.addSkillBlocker(skill);
+                        },
+                        onremove: function (player, skill) {
+                            player.removeSkillBlocker(skill);
+                        },
+                        skillBlocker: function (skill, player) {
+                            var info = get.info(skill);
+                            return info.type == 'faShu' || info.type == 'teShu';
+                        },
+                        mod: {
+                            playerEnabled: function (card, player, target) {
+                                if (!player.hasZhiShiWu('san_tiaoXinX')) return;
+                                if (_status.event.yingZhan == true) return;
+                                if (player.storage.san_tiaoXinX_player != target) return false;
+                            },
+                            cardEnabled: function (card, player) {
+                                if (!player.hasZhiShiWu('san_tiaoXinX')) return;
+                                if (_status.event.yingZhan == true) return;
+                                if (get.type(card) == 'faShu') return false;
+                            },
+                        }
+                    },
+                    wuFaXingDong: {
+                        trigger: { player: 'triggerSkill' },
+                        direct: true,
+                        filter: function (event, player) {
+                            if (event.skill == 'san_tiaoXinX_wuFaXingDong') return false;//需要排除自身，防止嵌套
+                            return get.info('_wuFaXingDong').group.includes(event.skill);
+                        },
+                        content: function () {
+                            trigger.cancelled = true;
+                        }
+                    }
+                },
+            },
         },
+        
 		
 		translate:{
             //角色名字
@@ -1271,6 +1428,13 @@ game.import('character',function(lib,game,ui,get,ai,_status){
             baoFengQianZouQu_info:"<span class='tiaoJian'>(回合开始前，你移除1点</span><span class='hong'>【灵感】</span><span class='tiaoJian'>)</span>本回合无视你的【歌咏天赋】",
 
             san_wenYi_info:"<span class='tiaoJian'>(弃1张地系牌[展示])</span>对所有其他角色各造成1点法术伤害③。",
+
+            san_tiaoXin: "(专)[法术]挑衅",
+            san_tiaoXinX: "挑衅-结束回合",
+            san_tiaoXinX_kaiShi: "挑衅-开始",
+            san_tiaoXinX_qiDongQian: "挑衅-启动前",
+            san_tiaoXinX_qiDongHou: "挑衅-启动后",
+            san_tiaoXin_info: "<span class='tiaoJian'>(移除1点</span><span class='hong'>【怒气】</span><span class='tiaoJian'>)</span>将【挑衅】放置于目标对手面前，你+1<span class='lan'>【知性】</span>；该对手在其下个行动阶段必须且只能主动攻击你，否则他跳过该行动阶段，触发后移除此牌。",
         },
 	};
 });
