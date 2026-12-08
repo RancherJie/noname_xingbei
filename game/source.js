@@ -150,6 +150,7 @@ window.noname_source_list = [
 	"layout/mobile/layout.css",
 	"layout/mode/boss.css",
 	"layout/mode/chess.css",
+	"layout/mode/comics.css",
 	"layout/mode/stone.css",
 	"layout/mode/tafang.css",
 	"layout/mode/tutorial.css",
@@ -165,6 +166,7 @@ window.noname_source_list = [
 	"mode/offlineChoose.js",
 	"mode/tutorial.js",
 	"mode/tutorial-scene.js",
+	"mode/comics.js",
 
 	"theme/music/grid.webp",
 	"theme/music/style.css",

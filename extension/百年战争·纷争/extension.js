@@ -2248,9 +2248,14 @@ Object.assign(skills,{
         }
     },
     bnzz_fz_shenYin_feng:{
-        audio:false,mark:true,marktext:'龙',markimage:bnzzFzMarkImage('qingLong'),intro:{content:'本回合仅一次，攻击行动或法术行动后，受到3点法术伤害并获得同类额外行动。'},
-        forced:true,trigger:{player:['gongJiEnd','faShuEnd']},
+        audio:false,mark:true,marktext:'龙',markimage:bnzzFzMarkImage('qingLong'),intro:{content:'本回合限1次，攻击行动或法术行动结束时，你可以对自己造成3点法术伤害，+1同类行动。'},
+        trigger:{player:['gongJiEnd','faShuEnd']},
         filter(e,p){return _status.currentPhase===p&&!p.hasSkill('bnzz_fz_shenYin_feng_used')&&!!muyue_action(e,p);},
+        async cost(e,t,p){
+            const choice=p.hp>3;
+            e.result=await p.chooseBool('是否发动【青龙加护】？对自己造成3点法术伤害，+1同类行动。')
+                .set('choice',choice).set('ai',function(){return _status.event.choice;}).forResult();
+        },
         async content(e,t,p){
             if(!muyue_action(t,p)||p.hasSkill('bnzz_fz_shenYin_feng_used'))return;
             p.addTempSkill('bnzz_fz_shenYin_feng_used',{global:'phaseAfter'});
@@ -2262,12 +2267,19 @@ Object.assign(skills,{
     },
     bnzz_fz_shenYin_feng_used:{charlotte:true},
     bnzz_fz_shenYin_di:{
-        audio:false,mark:true,marktext:'虎',markimage:bnzzFzMarkImage('baiHu'),intro:{content:'本回合每次攻击行动或法术行动后，弃置1张手牌。'},
-        forced:true,trigger:{player:['gongJiEnd','faShuEnd']},
+        audio:false,mark:true,marktext:'虎',markimage:bnzzFzMarkImage('baiHu'),intro:{content:'本回合攻击行动或法术行动结束时，你可以弃置1张牌。'},
+        trigger:{player:['gongJiEnd','faShuEnd']},
         filter(e,p){return _status.currentPhase===p&&p.countCards('h')>0&&!!muyue_action(e,p);},
+        async cost(e,t,p){
+            e.result=await p.chooseCard('h',1,'是否发动【白虎加护】？选择1张手牌弃置。')
+                .set('filterCard',function(card,player){return lib.filter.cardDiscardable(card,player,'bnzz_fz_shenYin_di');})
+                .set('ai',function(card){return 4-get.value(card);}).forResult();
+        },
         async content(e,t,p){
-            const discard=bnzzFzDiscardHand(p,1,'bnzz_fz_shenYin_di','白虎：弃置1张手牌');
-            if(discard&&(await discard.forResult())?.bool)game.trySkillAudio('bnzz_fz_shenYin_di',p,true,null,null,[true]);
+            const card=e.cards?.[0];
+            if(!card||!p.getCards('h').includes(card)||!lib.filter.cardDiscardable(card,p,'bnzz_fz_shenYin_di'))return;
+            await p.discard([card]);
+            if(!p.getCards('h').includes(card))game.trySkillAudio('bnzz_fz_shenYin_di',p,true,null,null,[true]);
         }
     },
     bnzz_fz_shenYin_huo:{
@@ -2311,7 +2323,7 @@ Object.assign(skills,{
 Object.assign(cards,{bnzz_fz_siXiangShenYin_card:{type:'special',enable:false,fullskin:false,image:'ext:百年战争·纷争/mark_bnzz_shiXiangShenYin.webp'}});
 Object.assign(cardTranslate,{
     bnzz_fz_siXiangShenYin_card:'四象神印',
-    bnzz_fz_siXiangShenYin_card_info:"<span class='greentext'>被动【四象交替】</span><br><span style=\"color:#E6B85C\">（当前系别已有叠牌时）</span>其他我方角色不能选择该系发动【神印加护】。<br><span style=\"color:#E6B85C\">（持有者回合结束时，已叠放4张牌）</span>将<span style=\"color:#9A7027\">【四象神印】</span>及其叠牌交给四象神使。<br><span class='greentext'>响应【神印加护】</span><br><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系，本回合你的【攻击行动】或【法术行动】结束时）</span>弃1张手牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系，本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。"
+    bnzz_fz_siXiangShenYin_card_info:"<span class='greentext'>被动【四象交替】</span><br><span style=\"color:#E6B85C\">（当前系别已有叠牌时）</span>其他我方角色不能选择该系发动【神印加护】。<br><span style=\"color:#E6B85C\">（持有者回合结束时，已叠放4张牌）</span>将<span style=\"color:#9A7027\">【四象神印】</span>及其叠牌交给四象神使。<br><span class='greentext'>响应【神印加护】</span><br><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>你可以对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系，本回合你的【攻击行动】或【法术行动】结束时）</span>你可以弃1张牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系，本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。"
 });
 Object.assign(translate,{
     bnzz_fz_siXiangShenShi:'四象神使',bnzz_fz_siXiangShenShi_name:'五十岚睦月',
@@ -2321,10 +2333,10 @@ Object.assign(translate,{
     bnzz_fz_siXiangJieFang:'被动【四象解放】',bnzz_fz_siXiangJieFang_info:"<!--diy-skill-description--><span style=\"color:#E6B85C\">（你发动【神印加护】时）</span>改为移除对应系别的叠牌作为费用，仍摸1张牌，可以继续发动其他符合条件的加护。<br><span style=\"color:#E6B85C\">（移除全部叠牌后）</span>对目标角色造成1点法术伤害③，移除<span style=\"color:#9A7027\">【四象神印】</span>。",
     bnzz_fz_shenShiChuanDao:'响应【神识传导】',bnzz_fz_shenShiChuanDao_info:"<!--diy-skill-description--><span class='lan'>【水晶】</span><span style=\"color:#E6B85C\">（队友发动你的</span><span style=\"color:#9A7027\">【四象神印】</span><span style=\"color:#E6B85C\">的【神印加护】时）</span>将该角色的摸牌改为你交给该角色1张手牌。",
     bnzz_fz_lianJieYiShi:'法术【链接仪式】',bnzz_fz_lianJieYiShi_info:"<!--diy-skill-description--><span style=\"color:#E02B17\">【宝石】</span>将<span style=\"color:#9A7027\">【四象神印】</span>放置于目标队友面前，你弃1张牌。",
-    bnzz_fz_siXiangShenYin:'专属【四象神印】',bnzz_fz_siXiangShenYin_info:"<!--diy-skill-description--><span class='greentext'>被动【四象交替】</span><br><span style=\"color:#E6B85C\">（当前系别已有叠牌时）</span>其他我方角色不能选择该系发动【神印加护】。<br><span style=\"color:#E6B85C\">（持有者回合结束时，已叠放4张牌）</span>将<span style=\"color:#9A7027\">【四象神印】</span>及其叠牌交给四象神使。<br><span class='greentext'>响应【神印加护】</span><br><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系）（本回合你的【攻击行动】或【法术行动】结束时）</span>弃1张手牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系）（本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。",
+    bnzz_fz_siXiangShenYin:'专属【四象神印】',bnzz_fz_siXiangShenYin_info:"<!--diy-skill-description--><span class='greentext'>被动【四象交替】</span><br><span style=\"color:#E6B85C\">（当前系别已有叠牌时）</span>其他我方角色不能选择该系发动【神印加护】。<br><span style=\"color:#E6B85C\">（持有者回合结束时，已叠放4张牌）</span>将<span style=\"color:#9A7027\">【四象神印】</span>及其叠牌交给四象神使。<br><span class='greentext'>响应【神印加护】</span><br><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>你可以对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系）（本回合你的【攻击行动】或【法术行动】结束时）</span>你可以弃1张牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系）（本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。",
     bnzz_fz_shenYin_pile:'神印叠牌',bnzz_fz_shenYin_pile_info:"<!--diy-skill-description-->展示型叠牌，每系至多1张，随<span style=\"color:#9A7027\">【四象神印】</span>一同转移。",
     bnzz_fz_siXiangJiaoTi:'被动【四象交替】',bnzz_fz_siXiangJiaoTi_info:"<!--diy-skill-description--><span style=\"color:#E6B85C\">（当前系别已有叠牌时）</span>其他我方角色不能选择该系发动【神印加护】。<br><span style=\"color:#E6B85C\">（持有者回合结束时，已叠放4张牌）</span>将<span style=\"color:#9A7027\">【四象神印】</span>及其叠牌交给四象神使。",
-    bnzz_fz_shenYinJiaHu:'响应【神印加护】',bnzz_fz_shenYinJiaHu_info:"<!--diy-skill-description--><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系）（本回合你的【攻击行动】或【法术行动】结束时）</span>弃1张手牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系）（本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。",
+    bnzz_fz_shenYinJiaHu:'响应【神印加护】',bnzz_fz_shenYinJiaHu_info:"<!--diy-skill-description--><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>你可以对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系）（本回合你的【攻击行动】或【法术行动】结束时）</span>你可以弃1张牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系）（本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。",
     bnzz_fz_shenYin_feng:'青龙',bnzz_fz_shenYin_di:'白虎',bnzz_fz_shenYin_huo:'朱雀',bnzz_fz_shenYin_shui:'玄武',bnzz_fz_shenYin_shui_buy:'玄武',bnzz_fz_shenYin_feng_used:'青龙已触发'
 });
 characters.bnzz_fz_siXiangShenShi=['bnzz_fz_siXiangShenShi_name','yongGroup',4.5,['bnzz_fz_shenShiZhiYi','bnzz_fz_lingHunTongDiao','bnzz_fz_siXiangJieFang','bnzz_fz_shenShiChuanDao','bnzz_fz_lianJieYiShi','bnzz_fz_siXiangShenYin'],[]];
@@ -4588,7 +4600,7 @@ characters.bnzz_fz_shouLingYingCi = ['bnzz_fz_shouLingYingCi_name', 'xueGroup', 
         skills[id].logAudio = effect => effect === true && skills[id].audio;
     }
     return {
-        name: '百年战争·纷争', version: '0.1.0-dev', connect: true, editable: false,
+        name: '百年战争·纷争', version: '0.1.1-dev', connect: true, editable: false,
         content: function () {}, help: {},
         config: {
             voiceAudio: {
@@ -4627,7 +4639,7 @@ characters.bnzz_fz_shouLingYingCi = ['bnzz_fz_shouLingYingCi_name', 'xueGroup', 
             skill: { skill: skills, translate: translate },
             card: { card: cards, translate: cardTranslate, list: [] },
             intro: '百年战争系列第二篇，收录16名原创角色及其技能、专属牌与资源机制，呈现五大阵营冲突中的策略交锋与角色协作。',
-            author: '北风/蒙牛', diskURL: '', forumURL: '', version: '0.1.0-dev'
+            author: '北风/蒙牛', diskURL: '', forumURL: '', version: '0.1.1-dev'
         },
         files: {
             character: Object.keys(characters).map(id => 'bnzz_' + id.replace(/^bnzz_fz_/, '') + '.webp'),

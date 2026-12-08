@@ -24,6 +24,7 @@ window.noname_package = {
 		illustration: "图鉴",
 		leaderboard: "排行榜",
 		tutorial: "新手向导",
+		comics: "星杯小漫画",
 	},
 	submode: {
 		
