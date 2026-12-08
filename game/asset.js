@@ -453,6 +453,16 @@ window.noname_asset_list=
 	"image/splash/style2/offlineChoose.jpg",
 	"image/splash/style1/leaderboard.jpg",
 	"image/splash/style2/leaderboard.jpg",
+	"image/comics/cover.webp",
+	"image/comics/tutorial-1.webp",
+	"image/comics/tutorial-2.webp",
+	"image/comics/tutorial-3.webp",
+	"image/comics/tutorial-4.webp",
+	"image/comics/plague-mage-1.webp",
+	"image/comics/plague-mage-2.webp",
+	"image/comics/plague-mage-3.webp",
+	"image/comics/plague-mage-4.webp",
+	"image/comics/plague-mage-5.webp",
 
 ];
 window.noname_skin_list=

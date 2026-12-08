@@ -1315,7 +1315,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
         if (document.querySelector('link[data-wmb-ui-style="base"]')) return;
         var styleRoot = lib.assetURL + "extension/" + extensionName + "/";
         var styles = [["extension.css?rev=2.24", "base"]];
-        if (currentTheme() === "starry") styles.push(["starry.css?rev=2.62", "theme"]);
+        if (currentTheme() === "starry") styles.push(["starry.css?rev=2.63", "theme"]);
         styles.forEach(function (item) {
             var style = document.createElement("link");
             style.rel = "stylesheet";
