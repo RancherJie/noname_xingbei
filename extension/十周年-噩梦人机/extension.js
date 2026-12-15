@@ -8436,9 +8436,11 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     .set("filterCard", function (card, player) {
                         if (get.type(card, player) == "gongJi") {
                             if (_status.event.canYingZhan == false) return false;
-                            if (_status.event.canAnMie == false) {
-                                if (get.xiBie(card, player) != get.xiBie(_status.event.card)) return false;
-                            } else if (get.name(card, player) != "anMie" && get.xiBie(card, player) != get.xiBie(_status.event.card)) return false;
+                            if (_status.event.canAnMie == false || get.name(card, player) != "anMie") {
+                                // 阴阳转换生成的虚拟双刃已有系别，旧版刃修正只支持带标签的实体牌。
+                                var virtualBlade = (card.name == "moRen" || card.name == "yiRen") && !card.gaintag;
+                                if (get.xiBie(card, virtualBlade ? false : player) != get.xiBie(_status.event.card)) return false;
+                            }
                         } else if (get.type(card, player) == "faShu") {
                             if (_status.event.canShengGuang == false || get.name(card, player) != "shengGuang") return false;
                         }

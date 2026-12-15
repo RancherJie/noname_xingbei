@@ -356,7 +356,7 @@ game.import('character',function(lib,game,ui,get,ai,_status){
                             },
                             cardXiBie:function(card,player,xiBie){
                                 if(card.name=='moRen'||card.name=='yiRen'){
-                                    if(card.gaintag[0]){
+                                    if(card.gaintag && card.gaintag[0]){
                                         return card.gaintag[0].slice(8);
                                     }
                                 }
