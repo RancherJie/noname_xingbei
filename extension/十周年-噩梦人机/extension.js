@@ -1,13 +1,14 @@
 game.import("extension", function (lib, game, ui, get, ai, _status) {
     "use strict";
 
-    var extensionName = "十周年噩梦人机";
-    var extensionFolder = "十周年-噩梦人机";
+    var extensionName = "十周年-噩梦人机";
+    var extensionFolder = extensionName;
     function migrateExtensionConfig() {
-        var oldPrefix = "extension_" + extensionFolder + "_";
+        var oldPrefix = "extension_十周年噩梦人机_";
         var newPrefix = "extension_" + extensionName + "_";
         Object.keys(lib.config || {}).forEach(function (key) {
             if (!key.startsWith(oldPrefix)) return;
+            if (key === oldPrefix + "enable") return;
             var newKey = newPrefix + key.slice(oldPrefix.length);
             if (lib.config[newKey] === undefined) game.saveConfig(newKey, lib.config[key]);
         });
@@ -52,7 +53,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
         "yuHunLiuJuHeShi", "lingHunLianJie", "lingHunZengFu", "xueZhiAiShang"
     ];
 
-    // 72名角色均提供默认版与噩梦版头像；键名同时作为图片文件名。
+    // 十周年等角色的默认版与噩梦版头像；键名同时作为图片文件名。
     var nightmareCharacterImageIds = [
         "fengZhiJianSheng", "kuangZhanShi", "shenJianShou", "fengYinShi", "anShaZhe",
         "shengNv", "tianShi", "moFaShaoNv", "moJianShi", "shengQiangQiShi", "yuanSuShi",
@@ -701,7 +702,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             grantOpeningResource: grantNightmareOpeningResource,
             config: nightmareConfig,
             strength: function () { return nightmareConfig("strength", "standard"); },
-            mayUseHiddenInformation: function () { return nightmareConfig("allowHiddenInformation", false); },
+            mayUseHiddenInformation: canSeeAiHand,
             showSkills: function () { return nightmareConfig("showNightmareSkills", true); }
         };
 
@@ -2583,6 +2584,38 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
         }
     }
 
+
+    var handPeekByPlayer = new WeakMap();
+
+    function canSeeAiHand(observer, target) {
+        if (!observer || !target) return false;
+        if (observer === target) return true;
+        if (lib.config["extension_" + extensionName + "_aiHandPeek"] === false ||
+            !Number.isInteger(observer.phaseNumber) || observer.phaseNumber < 1 ||
+            _status.video || _status.playback || observer.isOnline?.() ||
+            (!_status.auto && (observer === game.me || (game.me && observer._trueMe === game.me) ||
+                observer.isUnderControl?.(true)))) return false;
+        var state = handPeekByPlayer.get(observer);
+        if (state?.round !== observer.phaseNumber) {
+            state = { round: observer.phaseNumber, targets: new WeakMap() };
+            handPeekByPlayer.set(observer, state);
+        }
+        if (!state.targets.has(target)) state.targets.set(target, Math.random() < 0.2);
+        return state.targets.get(target);
+    }
+
+    function visibleAiHand(target, observer) {
+        if (!target || !observer) return [];
+        if (canSeeAiHand(observer, target)) return target.getCards("h");
+        return typeof target.getKnownCards == "function" ? target.getKnownCards(observer) : [];
+    }
+
+    function estimateAiHand(target, observer, filter, probability) {
+        if (!target) return 0;
+        var known = visibleAiHand(target, observer);
+        return known.filter(filter).length + Math.max(0, target.countCards("h") - known.length) * probability;
+    }
+
     function getHelper() {
         if (lib.xingBeiShiZhouNianAi) return lib.xingBeiShiZhouNianAi;
 
@@ -2613,27 +2646,26 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 }
                 return count;
             },
-            hasActionCard: function (player, type) {
-                if (!player || typeof player.countCards != "function") return false;
-                return player.countCards("h", function (card) {
+            estimateHand: estimateAiHand,
+            hasActionCard: function (player, type, observer = player) {
+                return estimateAiHand(player, observer, function (card) {
                     return get.type(card, player) == type;
-                }) > 0;
+                }, type == "gongJi" ? 111 / 150 : 39 / 150) >= 0.5;
             },
-            responseCount: function (target, attackCard) {
-                if (!target || !attackCard || typeof target.countCards != "function") return 0;
+            responseCount: function (target, attackCard, observer = _status.event?.player) {
+                if (!attackCard) return 0;
                 var suit = get.xiBie(attackCard);
-                return target.countCards("h", function (card) {
+                // The base deck has 21 attack cards per ordinary element and 6 dark attacks.
+                var probability = ["shui", "huo", "feng", "lei", "di"].includes(suit) ? 27 / 150 : 6 / 150;
+                return estimateAiHand(target, observer, function (card) {
                     if (get.type(card, target) != "gongJi") return false;
-                    var cardSuit = get.xiBie(card, target);
-                    return get.name(card, target) == "anMie" ||
-                        cardSuit == suit;
-                });
+                    return get.name(card, target) == "anMie" || get.xiBie(card, target) == suit;
+                }, probability);
             },
-            holyLightCount: function (target) {
-                if (!target || typeof target.countCards != "function") return 0;
-                return target.countCards("h", function (card) {
+            holyLightCount: function (target, observer = _status.event?.player) {
+                return estimateAiHand(target, observer, function (card) {
                     return get.name(card, target) == "shengGuang";
-                });
+                }, 11 / 150);
             },
             shieldCount: function (target) {
                 if (!target) return 0;
@@ -2654,6 +2686,11 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 }
                 return !!(attackCard && attackCard.qiangZhiMingZhong == true);
             },
+            hitFromDefenses: function (defenses, rates) {
+                defenses = Math.min(3, defenses);
+                var lower = Math.floor(defenses);
+                return rates[lower] + (rates[Math.ceil(defenses)] - rates[lower]) * (defenses - lower);
+            },
             likelyHit: function (player, target, attackCard) {
                 if (!target || !attackCard) return 0.5;
                 var event = _status.event;
@@ -2662,16 +2699,13 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 var canHolyLight = !event || event.canShengGuang !== false;
                 var canShield = !event || event.canShengDun !== false;
                 var dark = get.xiBie(attackCard) == "an";
-                var responses = this.responseCount(target, attackCard);
-                var holyLight = canHolyLight ? this.holyLightCount(target) : 0;
+                var responses = this.responseCount(target, attackCard, player);
+                var holyLight = canHolyLight ? this.holyLightCount(target, player) : 0;
                 var shields = canShield ? this.shieldCount(target) : 0;
                 if (!canRespond) responses = 0;
                 if (dark) responses = 0;
-                var defenses = responses + holyLight + shields;
-                if (defenses <= 0) return 0.93;
-                if (defenses == 1) return dark ? 0.62 : 0.46;
-                if (defenses == 2) return dark ? 0.38 : 0.24;
-                return dark ? 0.22 : 0.12;
+                var rates = dark ? [0.93, 0.62, 0.38, 0.22] : [0.93, 0.46, 0.24, 0.12];
+                return this.hitFromDefenses(responses + holyLight + shields, rates);
             },
             canWinningSynthesis: function (event, player) {
                 var skill = lib.skill && lib.skill._heCheng;
@@ -2834,8 +2868,8 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 var canRespond = !current || current.canYingZhan !== false;
                 var canHolyLight = !current || current.canShengGuang !== false;
                 var canShield = !current || current.canShengDun !== false;
-                var responses = canRespond && get.xiBie(attack) != "an" ? helper.responseCount(target, attack) : 0;
-                var holyLights = canHolyLight ? helper.holyLightCount(target) : 0;
+                var responses = canRespond && get.xiBie(attack) != "an" ? helper.responseCount(target, attack, player) : 0;
+                var holyLights = canHolyLight ? helper.holyLightCount(target, player) : 0;
                 var shields = canShield ? helper.shieldCount(target) : 0;
                 var defenses = responses + holyLights + shields;
                 if (!defenses) return base;
@@ -3133,7 +3167,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 var morale = get.shiQi(target.side);
                 var pressure = Math.max(0, hand + 2 - limit);
                 var attackers = game.countPlayer(function (current) {
-                    return current.side != target.side && helper.hasActionCard(current, "gongJi");
+                    return current.side != target.side && helper.hasActionCard(current, "gongJi", player);
                 });
                 var score = 0;
                 if (pressure > 0) score += 0.75 + Math.min(0.8, pressure * 0.35);
@@ -3266,7 +3300,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                         var virtualCard = { name: attackNames[suit], xiBie: suit, isCard: true };
                         var score = helper.likelyHit(player, target, virtualCard) * 5;
                         score += helper.overflowAfterDamage(target, 2) * 3;
-                        if (suit == "lei" && helper.responseCount(target, virtualCard) > 0) score += 0.6;
+                        if (suit == "lei" && helper.responseCount(target, virtualCard, player) > 0) score += 0.6;
                         if (score > bestScore) {
                             best = suit;
                             bestScore = score;
@@ -3392,7 +3426,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             var target = event.target || (event.targets && event.targets[0]);
             if (!target || helper.sameSide(player, target)) return false;
             if (get.xiBie(event.card) == "an") return false;
-            var responses = helper.responseCount(target, event.card);
+            var responses = helper.responseCount(target, event.card, player);
             if (responses <= 0) return false;
             var pressure = target.countCards("h") >= target.getHandcardLimit() ? 1 : 0;
             return responses >= 2 || pressure > 0 || get.shiQi(!player.side) <= 3;
@@ -3480,12 +3514,9 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 
         function hitChance(player, target, card, ignoreResponse) {
             if (!target || !card) return 0;
-            var responses = get.xiBie(card) == "an" || ignoreResponse ? 0 : helper.responseCount(target, card);
-            var defenses = responses + helper.holyLightCount(target) + helper.shieldCount(target);
-            if (defenses <= 0) return 0.93;
-            if (defenses == 1) return 0.46;
-            if (defenses == 2) return 0.24;
-            return 0.12;
+            var responses = get.xiBie(card) == "an" || ignoreResponse ? 0 : helper.responseCount(target, card, player);
+            var defenses = responses + helper.holyLightCount(target, player) + helper.shieldCount(target);
+            return helper.hitFromDefenses(defenses, [0.93, 0.46, 0.24, 0.12]);
         }
 
         function attackOutcome(target, damage, predictedTreatment) {
@@ -3537,7 +3568,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 
         function tianQiangValue(player, target, card, availableTreatment, targetTreatment) {
             if (!target || !card || availableTreatment < 2 || get.xiBie(card) == "an") return -10;
-            if (helper.responseCount(target, card) <= 0) return -10;
+            if (helper.responseCount(target, card, player) <= 0) return -10;
             var normalHit = hitChance(player, target, card, false);
             var blockedHit = hitChance(player, target, card, true);
             var outcome = attackOutcome(target, 2, targetTreatment);
@@ -4003,7 +4034,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             var target = event.target || (event.targets && event.targets[0]);
             if (!target || helper.sameSide(player, target)) return false;
             if (get.xiBie(event.card) == "an") return false;
-            var responses = helper.responseCount(target, event.card);
+            var responses = helper.responseCount(target, event.card, player);
             var netCards = Math.max(0, helper.handRoom(player) - 2);
             var recordPressure = get.zhanJi(player.side).length >= get.zhanJiMax(player.side);
             var enemyLow = get.shiQi(!player.side) <= 3;
@@ -4220,9 +4251,9 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             var matchingAttacks = 0;
             game.countPlayer(function (target) {
                 if (target.side == player.side) return;
-                matchingAttacks += target.countCards("h", function (attack) {
-                    return get.type(attack) == "gongJi" && get.xiBie(attack) == suit;
-                });
+                matchingAttacks += lib.xingBeiShiZhouNianAi.estimateHand(target, player, function (attack) {
+                    return get.type(attack, target) == "gongJi" && get.xiBie(attack, target) == suit;
+                }, ["shui", "huo", "feng", "lei", "di"].includes(suit) ? 21 / 150 : suit == "an" ? 6 / 150 : 0);
             });
             value += Math.min(0.6, matchingAttacks * 0.12);
             var sameSuit = darkMoons(player).filter(function (moon) { return get.xiBie(moon) == suit; }).length;
@@ -4297,14 +4328,11 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
         lib["十周年噩梦人机_callbacks"]["online_medusaCardScore_186150"] = medusaCardScore;
 
 
-        function attackHitChance(target, card, cannotRespond) {
+        function attackHitChance(player, target, card, cannotRespond) {
             if (!target || !card) return 0;
-            var responses = cannotRespond || get.xiBie(card) == "an" ? 0 : helper.responseCount(target, card);
-            var defenses = responses + helper.holyLightCount(target) + helper.shieldCount(target);
-            if (defenses <= 0) return 0.93;
-            if (defenses == 1) return 0.46;
-            if (defenses == 2) return 0.24;
-            return 0.12;
+            var responses = cannotRespond || get.xiBie(card) == "an" ? 0 : helper.responseCount(target, card, player);
+            var defenses = responses + helper.holyLightCount(target, player) + helper.shieldCount(target);
+            return helper.hitFromDefenses(defenses, [0.93, 0.46, 0.24, 0.12]);
         }
 
         function canAttackTarget(card, player, target) {
@@ -4324,7 +4352,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 var card = cards[i];
                 game.countPlayer(function (target) {
                     if (!canAttackTarget(card, player, target)) return;
-                    var hit = attackHitChance(target, card, cannotRespond);
+                    var hit = attackHitChance(player, target, card, cannotRespond);
                     var score = 0.65 + hit * (0.65 + helper.damagePressure(target, player, 2));
                     if (!best || score > best.score) best = { card: card, target: target, hit: hit, score: score };
                 });
@@ -4515,7 +4543,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 if (!card || get.type(card) != "gongJi" || !target || target.side == player.side) return;
                 if (!player.isHengZhi() || !player.canBiShaShuiJing() || !darkMoons(player).length) return;
                 var plan = darkSlashPlan(player, target, 2);
-                if (plan.score >= 0.45) return [1, 0, 1, -plan.score * attackHitChance(target, card, false)];
+                if (plan.score >= 0.45) return [1, 0, 1, -plan.score * attackHitChance(player, target, card, false)];
             };
         }
 
@@ -4763,7 +4791,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             var result = await player.chooseControl(list)
                 .set("prompt", get.prompt("jianQiZhan"))
                 .set("prompt2", lib.translate.jianQiZhan_info)
-                .set("choice", bestAmount)
+                .set("choice", list.indexOf(bestAmount))
                 .set("ai", function () {
                     return _status.event.choice;
                 }).forResultControl();
@@ -5205,10 +5233,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     if (need > _status.event.souls) return 0;
                     var attack = _status.event.attackCard;
                     if (need > 0 && attack && get.xiBie(attack) != "an") {
-                        var suit = get.xiBie(attack);
-                        var responses = target.countCards("h", function (card) {
-                            return get.type(card) == "gongJi" && (get.xiBie(card) == suit || get.xiBie(card) == "an");
-                        });
+                        var responses = lib.xingBeiShiZhouNianAi.responseCount(target, attack, player);
                         if (responses >= 2) return "cancel2";
                     }
                     return need;
@@ -5812,7 +5837,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             var target = trigger.target || trigger.oriTarget;
             var benefit = 1.5;
             if (suit == "feng") benefit = typeof player.canGongJi == "function" && player.canGongJi() ? 7 : 2;
-            else if (suit == "lei") benefit = target ? 3 + helper.responseCount(target, trigger.card) * 1.4 : 3;
+            else if (suit == "lei") benefit = target ? 3 + helper.responseCount(target, trigger.card, player) * 1.4 : 3;
             else if (suit == "huo" || suit == "di") benefit = target ? 3 + helper.overflowAfterDamage(target, 1) * 2 : 3;
             else if (suit == "shui") {
                 benefit = game.hasPlayer(function (current) {
@@ -6552,7 +6577,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     hand: target.countCards("h"),
                     limit: target.getHandcardLimit(),
                     heal: Math.max(0, target.zhiLiao || 0),
-                    defense: helper.holyLightCount(target) + helper.shieldCount(target)
+                    defense: helper.holyLightCount(target, player) + helper.shieldCount(target)
                 });
             });
             if (!states.length) return plan;
@@ -7168,12 +7193,9 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
         function hitWithoutResponse(player, target, card, event) {
             if (!target || !card) return 0.5;
             if (get.xiBie(card) == "an" || event && event.canYingZhan === false) return helper.likelyHit(player, target, card);
-            var defenses = (event && event.canShengGuang === false ? 0 : helper.holyLightCount(target)) +
+            var defenses = (event && event.canShengGuang === false ? 0 : helper.holyLightCount(target, player)) +
                 (event && event.canShengDun === false ? 0 : helper.shieldCount(target));
-            if (defenses <= 0) return 0.93;
-            if (defenses == 1) return 0.5;
-            if (defenses == 2) return 0.25;
-            return 0.12;
+            return helper.hitFromDefenses(defenses, [0.93, 0.5, 0.25, 0.12]);
         }
 
         function handResourcePlan(player, hit) {
@@ -7250,7 +7272,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 var hit = helper.likelyHit(player, target, card);
                 var damage = attackDamage(card);
                 if (player.hasZhiShiWu("nuQi")) damage += 2;
-                if (player.countZhiShiWu("zhiXing") >= 4 && helper.responseCount(target, card) > 0 && get.xiBie(card) != "an") {
+                if (player.countZhiShiWu("zhiXing") >= 4 && helper.responseCount(target, card, player) > 0 && get.xiBie(card) != "an") {
                     hit = Math.max(hit, hitWithoutResponse(player, target, card, _status.event));
                 }
                 var bonus = 0.35 + enemyAttackPressure(player, target, card, damage, hit);
@@ -7267,7 +7289,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             roar.ai.effect.player_use = function (card, player, target) {
                 if (!card || get.type(card) != "gongJi" || !target || target.side == player.side || !player.hasZhiShiWu("nuQi")) return;
                 var hit = helper.likelyHit(player, target, card);
-                if (player.countZhiShiWu("zhiXing") >= 4 && helper.responseCount(target, card) > 0 && get.xiBie(card) != "an") {
+                if (player.countZhiShiWu("zhiXing") >= 4 && helper.responseCount(target, card, player) > 0 && get.xiBie(card) != "an") {
                     hit = Math.max(hit, hitWithoutResponse(player, target, card, _status.event));
                 }
                 var damage = attackDamage(card) + 2;
@@ -7279,7 +7301,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 if (!target || target.side == player.side) return false;
                 var base = event.damageNum || 2;
                 var hit = helper.likelyHit(player, target, event.card);
-                if (player.countZhiShiWu("zhiXing") >= 4 && helper.responseCount(target, event.card) > 0 && get.xiBie(event.card) != "an") {
+                if (player.countZhiShiWu("zhiXing") >= 4 && helper.responseCount(target, event.card, player) > 0 && get.xiBie(event.card) != "an") {
                     hit = Math.max(hit, hitWithoutResponse(player, target, event.card, event));
                 }
                 var before = helper.damagePressure(target, player, base);
@@ -7312,7 +7334,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             stillWater.check = function (event, player) {
                 var target = event.target || (event.targets && event.targets[0]);
                 if (!target || target.side == player.side) return false;
-                if (event.canYingZhan === false || get.xiBie(event.card) == "an" || helper.responseCount(target, event.card) <= 0) return false;
+                if (event.canYingZhan === false || get.xiBie(event.card) == "an" || helper.responseCount(target, event.card, player) <= 0) return false;
                 var normalHit = helper.likelyHit(player, target, event.card);
                 var improvedHit = hitWithoutResponse(player, target, event.card, event);
                 var damage = attackDamage(event.card, event) + (player.hasZhiShiWu("nuQi") ? 2 : 0);
@@ -8731,12 +8753,12 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 var normalHit = helper.likelyHit(player, target, event.card);
                 var qiAfter = Math.max(0, player.countZhiShiWu("douQi") - 1);
                 var damage = event.damageNum || 2;
-                var otherDefense = (event.canShengGuang === false ? 0 : helper.holyLightCount(target)) +
+                var otherDefense = (event.canShengGuang === false ? 0 : helper.holyLightCount(target, player)) +
                     (event.canShengDun === false ? 0 : helper.shieldCount(target));
                 var noResponseHit = otherDefense <= 0 ? 0.93 : otherDefense == 1 ? 0.5 : 0.25;
                 var responseGain = Math.max(0, noResponseHit - normalHit);
                 var gain = helper.damagePressure(target, player, damage) * responseGain;
-                gain += Math.min(1, helper.responseCount(target, event.card)) * 0.35;
+                gain += Math.min(1, helper.responseCount(target, event.card, player)) * 0.35;
                 var risk = cappedSelfRisk(player, qiAfter);
                 if (qiAfter == 0 && normalHit < noResponseHit) return true;
                 return gain > risk + 0.25 || helper.overflowAfterDamage(target, damage) > 0 && risk < 1.5 || get.shiQi(!player.side) <= 3 && gain >= risk;
@@ -9166,11 +9188,8 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 
         function noMindHit(player, target, card) {
             if (get.mingGe(card) == "ji") return 0.99;
-            var responses = get.xiBie(card) == "an" ? 0 : helper.responseCount(target, card);
-            if (responses <= 0) return 0.93;
-            if (responses == 1) return 0.46;
-            if (responses == 2) return 0.24;
-            return 0.12;
+            var responses = get.xiBie(card) == "an" ? 0 : helper.responseCount(target, card, player);
+            return helper.hitFromDefenses(responses, [0.93, 0.46, 0.24, 0.12]);
         }
 
         function reversePlan(player, target, card, souls, assumeForm, enhancedAttack) {
@@ -9219,7 +9238,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                         if (reverse && reverse.score > 0.25) score += reverse.score;
                     }
                     if (noMind && get.mingGe(card) == "ji") score += 1.2;
-                    else if (noMind && (helper.shieldCount(target) || helper.holyLightCount(target))) score += 0.75;
+                    else if (noMind && (helper.shieldCount(target) || helper.holyLightCount(target, player))) score += 0.75;
                     if (!best || score > best.score) best = { card: card, target: target, score: score, hit: hit };
                     return false;
                 });
@@ -9264,7 +9283,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     if (reverse && reverse.score > 0.25) bonus += reverse.score;
                 }
                 if (enhanced && get.mingGe(card) == "ji") bonus += 1.5;
-                else if (enhanced && (helper.shieldCount(target) || helper.holyLightCount(target))) bonus += 0.8;
+                else if (enhanced && (helper.shieldCount(target) || helper.holyLightCount(target, player))) bonus += 0.8;
                 if (bonus > 0.15) return [1, 0, 1, -Math.min(6, bonus)];
             };
         }
@@ -9294,12 +9313,12 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     if (target.countCards("h") <= 0) return -20;
                     var pressure = target.countCards("h") - target.getHandcardLimit();
                     if (target.side != owner.side) {
-                        var spells = target.countCards("h", function (card) { return get.type(card) == "faShu"; });
+                        var spells = lib.xingBeiShiZhouNianAi.estimateHand(target, owner, function (card) { return get.type(card, target) == "faShu"; }, 39 / 150);
                         return 7 + Math.max(0, pressure) * 2 + target.countCards("h") * 0.08 + spells * 0.15;
                     }
-                    var cheapSpell = target.countCards("h", function (card) {
-                        return get.type(card) == "faShu" && get.value(card, target) <= 5.5;
-                    });
+                    var cheapSpell = lib.xingBeiShiZhouNianAi.estimateHand(target, owner, function (card) {
+                        return get.type(card, target) == "faShu" && get.value(card, target) <= 5.5;
+                    }, 0.13);
                     if (pressure > 0) return 3 + pressure * 2 + cheapSpell;
                     if (target == owner && cheapSpell) return 0.8;
                     return -5;
@@ -9344,7 +9363,8 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                         score += x * 0.28;
                         if (residualAfter >= 4 && player.countZhiShiWu("canXin") < 4 && bestAttackPlan(player, true)) score += 2.2;
                         for (var c = 0; c < x; c++) score -= Math.max(0.12, get.value(cards[c], player) * 0.105);
-                        if (source.countCards("h", function (card) { return get.type(card) == "faShu"; }) > 0) score += 0.25;
+                        var sourceSpells = helper.estimateHand(source, player, function (card) { return get.type(card, source) == "faShu"; }, 39 / 150);
+                        score += Math.min(1, sourceSpells) * 0.25;
                         if (score > bestScore) {
                             bestScore = score;
                             bestX = x;
@@ -9714,10 +9734,10 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
     }
 
     function patchMoFaShaoNv(helper) {
-        function spellCount(target) {
-            return target.countCards("h", function (card) {
-                return get.type(card) == "faShu";
-            });
+        function spellCount(target, observer) {
+            return helper.estimateHand(target, observer, function (card) {
+                return get.type(card, target) == "faShu";
+            }, 39 / 150);
         }
 
         function blastCostCount(player) {
@@ -9726,11 +9746,11 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
             });
         }
 
-        function magicResponseCount(target) {
-            return target.countCards("h", function (card) {
-                var name = get.name(card);
+        function magicResponseCount(target, observer) {
+            return helper.estimateHand(target, observer, function (card) {
+                var name = get.name(card, target);
                 return name == "moDan" || name == "shengGuang";
-            });
+            }, 17 / 150);
         }
 
         function effectiveDamage(target, amount) {
@@ -9815,7 +9835,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 
         function magicBulletRouteBonus(player, target) {
             var damage = typeof game.moDan == "number" ? game.moDan : 2;
-            var responses = magicResponseCount(target);
+            var responses = magicResponseCount(target, player);
             var bonus = -damagePressure(target, damage);
             if (responses <= 0) return bonus - 0.8;
 
@@ -9827,7 +9847,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 
             var nextDamage = damage + 1;
             var nextPressure = damagePressure(next, nextDamage);
-            var nextResponses = magicResponseCount(next);
+            var nextResponses = magicResponseCount(next, player);
             if (next.side == player.side) {
                 bonus += nextPressure * (nextResponses > 0 ? 0.45 : 1.25);
                 if (nextResponses <= 0) bonus += 1;
@@ -9858,7 +9878,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 else if (hand >= limit - 1) order += 1.2;
                 if (!player.canBiShaBaoShi() && helper.recordCount(player, "baoShi") == 0) order += 1;
                 var exposed = game.hasPlayer(function (target) {
-                    return target.side != player.side && spellCount(target) == 0 && target.countCards("h") >= target.getHandcardLimit() - 2;
+                    return target.side != player.side && spellCount(target, player) == 0 && target.countCards("h") >= target.getHandcardLimit() - 2;
                 });
                 if (exposed) order += 1.1;
                 return order;
@@ -9874,7 +9894,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 return score;
             };
             blast.ai.result.target = function (player, target) {
-                var spells = spellCount(target);
+                var spells = spellCount(target, player);
                 if (spells > 0) return -0.9 - Math.min(0.6, spells * 0.15);
                 var pressure = damagePressure(target, 2);
                 var selfRoom = player.getHandcardLimit() - player.countCards("h");
@@ -10291,10 +10311,14 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                         return lib.filter.cardDiscardable(current, target);
                     }) > 0;
                 }).set("ai", function (target) {
-                    var cards = target.getCards("he", function (card) {
+                    var observer = _status.event.player;
+                    var visible = visibleAiHand(target, observer);
+                    var cards = visible.concat(target.getCards("e")).filter(function (card) {
                         return lib.filter.cardDiscardable(card, target);
                     });
-                    return cards.length ? 10 - Math.min.apply(null, cards.map(function (card) { return get.value(card, target); })) : -100;
+                    var values = cards.map(function (card) { return get.value(card, target); });
+                    if (visible.length < target.countCards("h")) values.push(5);
+                    return values.length ? 10 - Math.min.apply(null, values) : -100;
                 }).forResultTargets() || []);
                 if (discarded.length) await discarded[0].chooseToDiscard("he", 1, true, "【千影易形】：弃置1张牌")
                     .set("ai", function (card) { return 8 - get.value(card, _status.event.player); });
@@ -10886,22 +10910,34 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
         });
         register("daiDuoShaoNv", ["nightmare_rangBieRenGan", "nightmare_gaoZhiLiangShuiMian"]);
 
+        function jealousyCard(card) {
+            return ["anMie", "shengGuang"].includes(card.name);
+        }
         addSkill("nightmare_zongYouRenZhiDeJiDu", {
             trigger: { player: "phaseBegin" }, forced: true,
-            filter: function (event, player) { return player.countCards("h") > 0 && game.hasPlayer(function (target) { return target.side != player.side && target.countCards("h", function (card) { return ["anMie", "shengGuang"].includes(card.name); }); }); },
+            filter: function (event, player) {
+                return player.countCards("h") > 0 && game.hasPlayer(function (target) {
+                    // The skill rule checks whether an eligible card exists.
+                    return target.side != player.side && target.countCards("h", jealousyCard) > 0;
+                });
+            },
             content: async function (event, trigger, player) {
                 await player.chooseToDiscard(1, "h", true).set("ai", function (card) { return 8 - get.value(card); });
-                var targets = game.filterPlayer(function (target) { return target.side != player.side && target.countCards("h", function (card) { return ["anMie", "shengGuang"].includes(card.name); }); });
-                var choices = [];
-                targets.forEach(function (target) {
-                    target.getCards("h", function (card) { return ["anMie", "shengGuang"].includes(card.name); }).forEach(function (card) {
-                        // 暗灭可直接享受+2伤害；圣光在己方士气危险时优先，用于触发士气回复。
+                var visible = [], hidden = [];
+                game.filterPlayer(function (target) { return target.side != player.side; }).forEach(function (target) {
+                    var known = visibleAiHand(target, player);
+                    target.getCards("h", jealousyCard).forEach(function (card) {
+                        if (!known.includes(card)) {
+                            hidden.push({ target: target, card: card });
+                            return;
+                        }
                         var score = card.name == "anMie" ? 3 : (get.shiQi(player.side) <= 3 ? 4 : 2);
-                        choices.push({ target: target, card: card, score: score + get.value(card, player) * 0.05 });
+                        visible.push({ target: target, card: card, score: score + get.value(card, player) * 0.05 });
                     });
                 });
-                choices.sort(function (a, b) { return b.score - a.score; });
-                if (choices.length) await player.gain(choices[0].card, choices[0].target, "giveAuto");
+                visible.sort(function (a, b) { return b.score - a.score; });
+                var choice = visible[0] || hidden[Math.floor(Math.random() * hidden.length)];
+                if (choice) await player.gain(choice.card, choice.target, "giveAuto");
             }
         });
         addSkill("nightmare_suanYiShangTou", {
@@ -12003,9 +12039,10 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     extreme: "极限"
                 }
             },
-            allowHiddenInformation: {
-                name: "允许噩梦AI使用隐藏信息",
-                init: false
+            aiHandPeek: {
+                name: "AI 有20%机会获知手牌",
+                init: true,
+                intro: "每个AI自己的回合，对每名其他角色最多判定一次。关闭后只按已知牌和公开信息估算。"
             }
         },
         package: {
