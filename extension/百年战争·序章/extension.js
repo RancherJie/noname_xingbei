@@ -800,7 +800,7 @@ game.import('extension', function (lib, game, ui, get, ai, _status) {
         if (!leiwu_nets.includes(id) || !leiwu_availableNets().includes(id))
             return false;
         // Exclusive cards live outside the ordinary deck and discard pile.
-        const card = game.createCard2(id + '_card');
+        const card = game.createCard2(id + '_card', '', '');
         const next = player.addToExpansion(card, 'gain2');
         next.gaintag.add(id);
         await next;
@@ -947,7 +947,7 @@ game.import('extension', function (lib, game, ui, get, ai, _status) {
 
     const extension = {
         name: '百年战争·序章',
-        version: '0.2.1-dev',
+        version: '0.2.2-dev',
         connect: true,
         editable: false,
         help: {},
@@ -4566,7 +4566,7 @@ game.import('extension', function (lib, game, ui, get, ai, _status) {
                 list: []
             },
             intro: "百年战争系列开篇，以星界持续百年的战争为背景，收录15名原创角色，围绕五大阵营、星石资源与攻防协作展开战斗。",
-            author: '北风/蒙牛', diskURL: '', forumURL: '', version: '0.2.1-dev'
+            author: '北风/蒙牛', diskURL: '', forumURL: '', version: '0.2.2-dev'
         },
         files: {
             "character": [

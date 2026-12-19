@@ -376,7 +376,7 @@ game.import("extension", function(lib, game, ui, get, ai, _status) {
             filterTarget: (card, player, target) => lib.skill.baDeManager.open(target) && target.side === player.side &&
                 !lib.skill.baDeManager.cards(target, 'youShenShengTanEffect', player).length,
             content: async function(event, trigger, player) {
-                const card = game.createCard2('youShenShengTanKa');
+                const card = game.createCard2('youShenShengTanKa', '', '');
                 card.storage.baDeOwner = player.playerid;
                 card.storage.baDeCharged = false;
                 await lib.skill.baDeManager.placeCard(event.target, card, 'youShenShengTanEffect');
@@ -432,7 +432,7 @@ game.import("extension", function(lib, game, ui, get, ai, _status) {
             content: async function(event, trigger, player) {
                 await player.removeBiShaShuiJing();
                 for(const target of event.targets) {
-                    const card = game.createCard2('shenQiLvChengKa');
+                    const card = game.createCard2('shenQiLvChengKa', '', '');
                     card.storage.baDeOwner = player.playerid;
                     await lib.skill.baDeManager.placeCard(target, card, 'shenQiLvChengEffect');
                 }
@@ -2267,7 +2267,7 @@ game.import("extension", function(lib, game, ui, get, ai, _status) {
             "author": "蒙牛",
             "diskURL": "",
             "forumURL": "",
-            "version": "1.10",
+            "version": "1.11",
         },
         "files": {
             "character": [

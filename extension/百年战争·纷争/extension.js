@@ -871,7 +871,7 @@ Object.assign(skills, {
             const target = event.targets?.[0];
             if (!target?.isIn() || target.side === player.side) return;
             await liaoduo_removeBullet(player);
-            const card = game.createCard2('bnzz_fz_lieHunJinDan_card');
+            const card = game.createCard2('bnzz_fz_lieHunJinDan_card', '', '');
             card.storage ||= {}; card.storage.bnzzFzHunter = player.playerid;
             target.addSkill('bnzz_fz_lieHunJinDan_cardEffect');
             await target.addToExpansion(card, 'gain2').set('gaintag', ['bnzz_fz_lieHunJinDan_cardEffect']);
@@ -1051,6 +1051,16 @@ characters.bnzz_fz_heiGuangLieRen = ['bnzz_fz_heiGuangLieRen_name', 'jiGroup', 4
     ['bnzz_fz_wuJinZhuiZhu', 'bnzz_fz_shenYuanLiRen', 'bnzz_fz_huiGuiBenYuan', 'bnzz_fz_lieHunJinDan', 'bnzz_fz_geLieYiShan', 'bnzz_fz_siZhiXiuYin', 'bnzz_fz_lieHunJinDan_cardIntro', 'bnzz_fz_zhuiLie', 'bnzz_fz_benYuan'], []];
 
 
+async function fz_placeSingle(player,cards,tag) {
+    await player.addGaiPai(cards,tag,true);
+    const held=player.getGaiPai(tag);
+    if(held.length>1){
+        const result=await player.chooseCardButton(held,held.length-1,true,get.translation(tag)).set('ai',b=>8-get.value(b.link)).forResult();
+        await player.discard(result.links,tag).set('visible',true);
+    }
+    return player.getGaiPai(tag)[0];
+}
+
 // 四季旅狐·月铃。独立片段；外层提供 lib/game/ui/get/ai/_status 及 skills/translate/characters。
 Object.assign(skills, {
     bnzz_fz_shiJieJiangLin: {
@@ -1058,7 +1068,7 @@ Object.assign(skills, {
         type: 'qiDong',
         trigger: { player: 'qiDong' },
         filter(event, player) {
-            return player.countCards('h') > 0 && player.countGaiPai('bnzz_fz_jiJie') < 1;
+            return player.countCards('h') > 0;
         },
         async cost(event, trigger, player) {
             event.result = await player.chooseCard('h', 1, '时节降临：展示1张手牌并放置为【季节】')
@@ -1074,14 +1084,14 @@ Object.assign(skills, {
         },
         async content(event, trigger, player) {
             const card = event.cards?.[0];
-            if (!card || !player.getCards('h').includes(card) || player.countGaiPai('bnzz_fz_jiJie') >= 1) return;
+            if (!card || !player.getCards('h').includes(card)) return;
             await player.showCards([card], '时节降临：展示【季节】');
-            if (!player.getCards('h').includes(card) || player.countGaiPai('bnzz_fz_jiJie') >= 1) return;
-            await player.addGaiPai([card], 'bnzz_fz_jiJie', true);
-            if (!player.getGaiPai('bnzz_fz_jiJie').includes(card)) return;
+            if (!player.getCards('h').includes(card)) return;
+            const season = await fz_placeSingle(player, [card], 'bnzz_fz_jiJie');
+            if (!season) return;
             game.broadcastAll(function (target, element) {
                 target.storage.bnzz_fz_shiJieJiangLin_bonus = element;
-            }, player, get.xiBie(card));
+            }, player, get.xiBie(season));
             player.syncStorage('bnzz_fz_shiJieJiangLin_bonus');
             player.addTempSkill('bnzz_fz_shiJieJiangLin_bonus', { global: 'phaseAfter' });
         }
@@ -1755,7 +1765,7 @@ Object.assign(skills, {
                 return;
             }
             if(mola_dragonPresent())return;
-            const next=p.addToExpansion(game.createCard2('bnzz_fz_wangLingGuLong_card'),'gain2');next.gaintag.add('bnzz_fz_wangLingGuLong');await next;
+            const next=p.addToExpansion(game.createCard2('bnzz_fz_wangLingGuLong_card', '', ''),'gain2');next.gaintag.add('bnzz_fz_wangLingGuLong');await next;
             p.addTempSkill('bnzz_fz_hunJi_noLongJi',{global:'phaseAfter'});
             const souls=p.getGaiPai('bnzz_fz_wangHun').filter(c=>mola_canStack(p,c));
             if(!souls.length)return;
@@ -1985,7 +1995,7 @@ Object.assign(skills,{
         init(){['bnzz_fz_paiChi','bnzz_fz_paiChi_pile','bnzz_fz_paiChi_begin','bnzz_fz_paiChi_lossBefore','bnzz_fz_paiChi_lossAfter','bnzz_fz_paiChi_ordering','bnzz_fz_paiChi_finish'].forEach(id=>game.addGlobalSkill(id));},
         filter(e,p){return p.canBiShaBaoShi()&&p.countZhiShiWu('bnzz_fz_aoShu')>0&&game.hasPlayer(t=>t!==p&&!lisa_hasRepulsion(t));},
         filterTarget(c,p,t){return t!==p&&!lisa_hasRepulsion(t);},
-        async content(e,t,p){const target=e.target;if(!target?.isIn()||lisa_hasRepulsion(target)||!p.canBiShaBaoShi()||p.countZhiShiWu('bnzz_fz_aoShu')<1)return;await p.removeBiShaBaoShi();await p.removeZhiShiWu('bnzz_fz_aoShu',1);const next=target.addToExpansion(game.createCard2('bnzz_fz_paiChi_card'),'gain2');next.gaintag.add('bnzz_fz_paiChi');await next;},
+        async content(e,t,p){const target=e.target;if(!target?.isIn()||lisa_hasRepulsion(target)||!p.canBiShaBaoShi()||p.countZhiShiWu('bnzz_fz_aoShu')<1)return;await p.removeBiShaBaoShi();await p.removeZhiShiWu('bnzz_fz_aoShu',1);const next=target.addToExpansion(game.createCard2('bnzz_fz_paiChi_card', '', ''),'gain2');next.gaintag.add('bnzz_fz_paiChi');await next;},
         ai:{baoShi:true,order:3,result:{target(player,target){return -get.attitude(player,target)*(1+target.countCards('h')*0.12);}}}
     },
     bnzz_fz_paiChi: {
@@ -2149,7 +2159,7 @@ Object.assign(skills,{
             const target=e.target;
             if(!target?.isIn()||target===p||target.side!==p.side||muyue_seal(target)||muyue_holder(p)||!p.canBiShaBaoShi())return;
             await p.removeBiShaBaoShi();
-            const next=target.addToExpansion(game.createCard2('bnzz_fz_siXiangShenYin_card'),'gain2');next.gaintag.add('bnzz_fz_siXiangShenYin');await next;
+            const next=target.addToExpansion(game.createCard2('bnzz_fz_siXiangShenYin_card', '', ''),'gain2');next.gaintag.add('bnzz_fz_siXiangShenYin');await next;
             muyue_setSource(target,p);
             await bnzzFzDiscardHand(p,1,'bnzz_fz_lianJieYiShi','链接仪式：弃置1张手牌');
         },ai:{baoShi:true,order:3,result:{target:1}}
@@ -2355,7 +2365,7 @@ async function mipa_addStack(player, cards) {
 function mipa_parent(event) { return event && (typeof event.getParent === 'function' ? event.getParent() : event.parent); }
 async function mipa_place(player) {
     if (game.hasPlayer(p => mipa_has(p))) return false;
-    const card = game.createCard2('bnzz_fz_yuanSuFuWen_card');
+    const card = game.createCard2('bnzz_fz_yuanSuFuWen_card', '', '');
     const next = player.addToExpansion(card, 'gain2'); next.gaintag.add(mipa_rune); await next;
     return mipa_has(player);
 }
@@ -2646,12 +2656,10 @@ Object.assign(skills, {
     bnzz_fz_shenFaZuiZhuang: {
         audio: false, forced: true, trigger: { player: 'phaseBegin' },
         async content(event, trigger, player) {
-            const old = kalibo_cards(player);
-            if (old.length) await player.discard(old, kalibo_book).set('visible', true);
-            const cards = get.cards(1);
-            await player.addGaiPai(cards, kalibo_book, true);
+            const book = await fz_placeSingle(player, get.cards(1), kalibo_book);
+            if (!book) return;
             event.bnzzFzBook = true;
-            event.bnzzFzShown = cards;
+            event.bnzzFzShown = [book];
             await event.trigger('bnzz_fz_kaliboBookPlaced');
         },
         group: 'bnzz_fz_shenFaZuiZhuang_remove',
@@ -3599,14 +3607,14 @@ Object.assign(skills, {
                 player.countGaiPai('bnzz_fz_ningShi') < 6 && xialei_discardPool(event).length > 0;
         },
         async cost(event, trigger, player) {
-            const cards = xialei_discardPool(trigger), max = player.countGaiPai('bnzz_fz_ningShi') > 0 ? 1 : Math.min(6, cards.length);
+            const cards = xialei_discardPool(trigger), max = player.countGaiPai('bnzz_fz_ningShi') > 0 ? 1 : cards.length;
             const result = await player.chooseCardButton(cards, [1, max], '秘法洞察：将爆牌弃牌作为【凝视】').set('ai', b => 5 + get.value(b.link)).forResult();
             event.result = { bool: !!result?.bool, cost_data: result?.links };
         },
         async content(event, trigger, player) {
-            const max = player.countGaiPai('bnzz_fz_ningShi') > 0 ? 1 : 6;
+            const held = player.countGaiPai('bnzz_fz_ningShi');
             const cards = (event.cost_data || []).filter(c => get.position(c, true) === 'd');
-            if (!cards.length || cards.length > max || player.countGaiPai('bnzz_fz_ningShi') >= 6) return;
+            if (!cards.length || held >= 6 || (held && cards.length > 1)) return;
             await xialei_place(player, cards);
         }
     },
@@ -4600,7 +4608,7 @@ characters.bnzz_fz_shouLingYingCi = ['bnzz_fz_shouLingYingCi_name', 'xueGroup', 
         skills[id].logAudio = effect => effect === true && skills[id].audio;
     }
     return {
-        name: '百年战争·纷争', version: '0.1.1-dev', connect: true, editable: false,
+        name: '百年战争·纷争', version: '0.1.2-dev', connect: true, editable: false,
         content: function () {}, help: {},
         config: {
             voiceAudio: {
@@ -4639,7 +4647,7 @@ characters.bnzz_fz_shouLingYingCi = ['bnzz_fz_shouLingYingCi_name', 'xueGroup', 
             skill: { skill: skills, translate: translate },
             card: { card: cards, translate: cardTranslate, list: [] },
             intro: '百年战争系列第二篇，收录16名原创角色及其技能、专属牌与资源机制，呈现五大阵营冲突中的策略交锋与角色协作。',
-            author: '北风/蒙牛', diskURL: '', forumURL: '', version: '0.1.1-dev'
+            author: '北风/蒙牛', diskURL: '', forumURL: '', version: '0.1.2-dev'
         },
         files: {
             character: Object.keys(characters).map(id => 'bnzz_' + id.replace(/^bnzz_fz_/, '') + '.webp'),

@@ -3,7 +3,7 @@ extension["十周年AI优化版"] = {
     author: "蒙牛 / Codex",
     netdisk: "",
     forum: "",
-    version: "1.9",
+    version: "1.11",
     files: [
         "info.json",
         "README.md",

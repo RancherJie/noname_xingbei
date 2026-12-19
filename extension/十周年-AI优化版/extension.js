@@ -5839,7 +5839,8 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                     .set("oncard", function () {
                         _status.event.yingZhan = true;
                     }).forResult();
-                if (result.bool) trigger.weiMingZhong();
+                // 【乘风驭步】等响应可能在等待应战期间结束本事件并恢复原攻击目标。
+                if (!event.finished && result.bool) trigger.weiMingZhong();
             };
         }
 
@@ -7570,7 +7571,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 
     return {
         name: extensionName,
-        version: "1.10",
+        version: "1.11",
         editable: false,
         arenaReady: function () {
             applyShiZhouNianAiPatch();
