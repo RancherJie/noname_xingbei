@@ -1,7 +1,7 @@
 extension['百年战争·变局'] = {
     "intro": "百年战争系列第三篇，收录15名原创角色及其技能、专属牌与资源机制，展开星界势力变化下的新战局。",
     "author": "北风/蒙牛",
-    "version": "0.1.0-dev",
+    "version": "0.1.1-dev",
     "netdisk": "",
     "forum": "",
     "files": [
@@ -19,7 +19,6 @@ extension['百年战争·变局'] = {
         "mark_bnzz_xuYuan.webp",
         "mark_bnzz_poSuiXingChen.webp",
         "mark_bnzz_qiHeiXingTuan.webp",
-        "mark_bnzz_taDian.webp",
         "mark_bnzz_riZhaoTaStack.webp",
         "mark_bnzz_shenWeiTaStack.webp",
         "mark_bnzz_shengJianTaStack.webp",

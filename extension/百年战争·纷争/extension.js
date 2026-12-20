@@ -17,7 +17,8 @@ game.import('extension', function (lib, game, ui, get, ai, _status) {
         return cards.filter(card => lib.filter.cardDiscardable(card, player, skill));
     }
     function bnzzFzDiscardHand(player, count, skill, prompt) {
-        if (count > 0 && bnzzFzDiscardableHand(player, skill).length >= count) {
+        count = Math.min(count, bnzzFzDiscardableHand(player, skill).length);
+        if (count > 0) {
             return player.chooseToDiscard('h', count, true, prompt);
         }
     }
@@ -787,7 +788,7 @@ async function liaoduo_clearLock(owner) {
     }
 }
 Object.assign(cards, {
-    bnzz_fz_lieHunJinDan_card: { type: 'zhuanShu', enable: false, vanish: true, fullskin: false, image: 'ext:百年战争·纷争/mark_bnzz_lieHunJinDan.webp' }
+    bnzz_fz_lieHunJinDan_card: { type: 'zhuanShu', enable: false, vanish: true, fullskin: true, image: 'ext:百年战争·纷争/mark_bnzz_lieHunJinDan.webp' }
 });
 Object.assign(cardTranslate, {
     bnzz_fz_lieHunJinDan_card: '猎魂烬弹'
@@ -926,7 +927,10 @@ Object.assign(skills, {
     bnzz_fz_lieHunJinDan_cardEffect: {
         mark: true, markimage: bnzzFzMarkImage('lieHunJinDan'),
         intro: {
-            name: '猎魂烬弹', content: 'expansion', markcount: 'expansion',
+            name: '猎魂烬弹', content: 'expansion', markcount(storage, player) {
+                const count = player.countExpansions('bnzz_fz_lieHunJinDan_cardEffect');
+                return count > 1 ? count : 0;
+            },
             mark: bnzzFzExclusiveMark('bnzz_fz_lieHunJinDan_card', 'bnzz_fz_lieHunJinDan_cardEffect')
         },
         onremove(player, skill) { const list = player.getExpansions(skill); if (list.length) player.loseToDiscardpile(list); }
@@ -2330,7 +2334,7 @@ Object.assign(skills,{
         }
     }
 });
-Object.assign(cards,{bnzz_fz_siXiangShenYin_card:{type:'special',enable:false,fullskin:false,image:'ext:百年战争·纷争/mark_bnzz_shiXiangShenYin.webp'}});
+Object.assign(cards,{bnzz_fz_siXiangShenYin_card:{type:'special',enable:false,fullskin:true,image:'ext:百年战争·纷争/mark_bnzz_shiXiangShenYin.webp'}});
 Object.assign(cardTranslate,{
     bnzz_fz_siXiangShenYin_card:'四象神印',
     bnzz_fz_siXiangShenYin_card_info:"<span class='greentext'>被动【四象交替】</span><br><span style=\"color:#E6B85C\">（当前系别已有叠牌时）</span>其他我方角色不能选择该系发动【神印加护】。<br><span style=\"color:#E6B85C\">（持有者回合结束时，已叠放4张牌）</span>将<span style=\"color:#9A7027\">【四象神印】</span>及其叠牌交给四象神使。<br><span class='greentext'>响应【神印加护】</span><br><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>你可以对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系，本回合你的【攻击行动】或【法术行动】结束时）</span>你可以弃1张牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系，本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。"
@@ -2455,10 +2459,9 @@ Object.assign(skills, {
             }).set('ai', target => get.attitude(_status.event.player, target)).forResult();
             if (!selected.bool) return;
             const paid = await selected.targets[0].chooseToDiscard('h', 1, true, '闪耀铭刻：弃1张非圣光牌【展示】', card => get.name(card) !== 'shengGuang').set('showCards', true).forResult();
-            if (!paid.cards?.length) return;
-            const card = paid.cards[0];
-            const copy = { name: get.name(card), xiBie: get.xiBie(card), mingGe: get.mingGe(card), duYou: get.duYou(card), isCard: true };
-            await player.chooseUseTarget(copy, true).set('action', true);
+            const card = paid.cards?.[0];
+            if (!paid.bool || !card || get.position(card, true) !== 'd') return;
+            await player.chooseUseTarget(card, true).set('action', true);
         },
         ai: { order: 5, result: { player: 1 } },
     },
@@ -4608,7 +4611,7 @@ characters.bnzz_fz_shouLingYingCi = ['bnzz_fz_shouLingYingCi_name', 'xueGroup', 
         skills[id].logAudio = effect => effect === true && skills[id].audio;
     }
     return {
-        name: '百年战争·纷争', version: '0.1.2-dev', connect: true, editable: false,
+        name: '百年战争·纷争', version: '0.1.3-dev', connect: true, editable: false,
         content: function () {}, help: {},
         config: {
             voiceAudio: {
@@ -4647,7 +4650,7 @@ characters.bnzz_fz_shouLingYingCi = ['bnzz_fz_shouLingYingCi_name', 'xueGroup', 
             skill: { skill: skills, translate: translate },
             card: { card: cards, translate: cardTranslate, list: [] },
             intro: '百年战争系列第二篇，收录16名原创角色及其技能、专属牌与资源机制，呈现五大阵营冲突中的策略交锋与角色协作。',
-            author: '北风/蒙牛', diskURL: '', forumURL: '', version: '0.1.2-dev'
+            author: '北风/蒙牛', diskURL: '', forumURL: '', version: '0.1.3-dev'
         },
         files: {
             character: Object.keys(characters).map(id => 'bnzz_' + id.replace(/^bnzz_fz_/, '') + '.webp'),

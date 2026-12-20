@@ -4,7 +4,7 @@ game.import('extension', function (lib, game, ui, get, ai, _status) {
     'use strict';
     const skills = {}, translate = {}, characters = {}, cards = {}, cardTranslate = {};
     const bnzzBjMarkImage = id => 'extension/百年战争·变局/mark_bnzz_' + id + '.webp';
-    const bnzzBjMarkFiles = ['mark_bnzz_xinJian.webp', 'mark_bnzz_hunDunSuoLian.webp', 'mark_bnzz_hunDunSuoLianActive.webp', 'mark_bnzz_huiLu.webp', 'mark_bnzz_jinMoLingYu.webp', 'mark_bnzz_zhou.webp', 'mark_bnzz_weiXingBei.webp', 'mark_bnzz_xuYuan.webp', 'mark_bnzz_poSuiXingChen.webp', 'mark_bnzz_qiHeiXingTuan.webp', 'mark_bnzz_taDian.webp', 'mark_bnzz_riZhaoTaStack.webp', 'mark_bnzz_shenWeiTaStack.webp', 'mark_bnzz_shengJianTaStack.webp', 'mark_bnzz_wanXiangTaStack.webp', 'mark_bnzz_jianYin.webp', 'mark_bnzz_shengYuJieJieDome.webp', 'mark_bnzz_zhuangYao.webp', 'mark_bnzz_wuXinXingTai.webp', 'mark_bnzz_jiaJi.webp', 'mark_bnzz_longYueQiShan.webp', 'mark_bnzz_duSu.webp', 'mark_bnzz_anHun.webp', 'mark_bnzz_fuLing.webp', 'mark_bnzz_baoNueXingTai.webp'];
+    const bnzzBjMarkFiles = ['mark_bnzz_xinJian.webp', 'mark_bnzz_hunDunSuoLian.webp', 'mark_bnzz_hunDunSuoLianActive.webp', 'mark_bnzz_huiLu.webp', 'mark_bnzz_jinMoLingYu.webp', 'mark_bnzz_zhou.webp', 'mark_bnzz_weiXingBei.webp', 'mark_bnzz_xuYuan.webp', 'mark_bnzz_poSuiXingChen.webp', 'mark_bnzz_qiHeiXingTuan.webp', 'mark_bnzz_riZhaoTaStack.webp', 'mark_bnzz_shenWeiTaStack.webp', 'mark_bnzz_shengJianTaStack.webp', 'mark_bnzz_wanXiangTaStack.webp', 'mark_bnzz_jianYin.webp', 'mark_bnzz_shengYuJieJieDome.webp', 'mark_bnzz_zhuangYao.webp', 'mark_bnzz_wuXinXingTai.webp', 'mark_bnzz_jiaJi.webp', 'mark_bnzz_longYueQiShan.webp', 'mark_bnzz_duSu.webp', 'mark_bnzz_anHun.webp', 'mark_bnzz_fuLing.webp', 'mark_bnzz_baoNueXingTai.webp'];
 
 // 信使·翎
 function ling_attack(e,p){
@@ -2516,7 +2516,7 @@ characters.bnzz_bj_naiLuoTianShi = ['bnzz_bj_naiLuoTianShi_name', 'xueGroup', 4,
         skills.bnzz_bj_shengZuoZhiJu_heal.audio = skills.bnzz_bj_shengZuoZhiJu.audio;
     }
     return {
-        name: '百年战争·变局', version: '0.1.0-dev', connect: true, editable: false,
+        name: '百年战争·变局', version: '0.1.1-dev', connect: true, editable: false,
         content: function () {}, help: {},
         config: {
             voiceAudio: {
@@ -2551,7 +2551,7 @@ characters.bnzz_bj_naiLuoTianShi = ['bnzz_bj_naiLuoTianShi_name', 'xueGroup', 4,
             skill: { skill: skills, translate: translate },
             card: { card: cards, translate: cardTranslate, list: [] },
             intro: "百年战争系列第三篇，收录15名原创角色及其技能、专属牌与资源机制，展开星界势力变化下的新战局。",
-            author: '北风/蒙牛', diskURL: '', forumURL: '', version: '0.1.0-dev'
+            author: '北风/蒙牛', diskURL: '', forumURL: '', version: '0.1.1-dev'
         },
         files: { character: characterImages, card: [], skill: bnzzBjMarkFiles,
             audio: [...skillVoices.map(v => v.file), ...voiceFolders.flatMap(folder => actionsFor(folder).map(name => 'audio/action/' + folder + '/' + name + '.mp3'))] }
