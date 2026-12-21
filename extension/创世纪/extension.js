@@ -2651,7 +2651,7 @@ game.import("extension", function(lib, game, ui, get, ai, _status) {
                     }
                     var cardName = manager.cardNames[skill];
                     if(!cardName) return false;
-                    var card = game.createCard2(cardName);
+                    var card = game.createCard2(cardName, '', '');
                     card.storage = card.storage || {};
                     if(token) {
                         card.storage.tianQiZhiZhuToken = token;
@@ -4278,7 +4278,7 @@ game.import("extension", function(lib, game, ui, get, ai, _status) {
             "author": "蒙牛",
             "diskURL": "",
             "forumURL": "",
-            "version": "2.6",
+            "version": "2.8",
         },
         "files": {
             "character": [

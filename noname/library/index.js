@@ -5490,6 +5490,10 @@ export class Library {
 				}
 			}
 		},
+		comics: {
+			name: "星杯小漫画",
+			config: {},
+		},
 	};
 	status = {
 		running: false,

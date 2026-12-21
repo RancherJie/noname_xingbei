@@ -1,0 +1,166 @@
+.xingbei-comics {
+	position: absolute;
+	inset: 0;
+	z-index: 100;
+	display: flex;
+	flex-direction: column;
+	background: radial-gradient(ellipse at top, #18375d, #0b182d 72%);
+	color: #f0f6ff;
+	font: 16px/1.5 system-ui, sans-serif;
+	text-shadow: none;
+}
+
+.xingbei-comics .comic-library[hidden],
+.xingbei-comics .comic-reader[hidden] {
+	display: none;
+}
+
+.xingbei-comics .comic-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px clamp(12px, 4vw, 38px);
+	background: #0b1830;
+	border-bottom: 1px solid #46648c;
+}
+
+.xingbei-comics h1,
+.xingbei-comics h2 {
+	margin: 0;
+	color: #ffe6a4;
+	font-weight: 700;
+}
+
+.xingbei-comics h1 {
+	font-size: clamp(20px, 4vw, 28px);
+}
+
+.xingbei-comics h2 {
+	margin-bottom: 14px;
+	font-size: 20px;
+}
+
+.xingbei-comics button {
+	min-height: 38px;
+	padding: 5px 12px;
+	border: 1px solid #526e9a;
+	border-radius: 8px;
+	background: #192f51;
+	color: inherit;
+	font: inherit;
+	text-shadow: none;
+	cursor: pointer;
+}
+
+.xingbei-comics button:enabled:hover,
+.xingbei-comics button[aria-pressed="true"] {
+	border-color: #ffd77a;
+	background: #28456e;
+}
+
+.xingbei-comics button:focus-visible,
+.xingbei-comics .comic-page:focus-visible {
+	outline: 2px solid #ffd77a;
+	outline-offset: -3px;
+}
+
+.xingbei-comics button:disabled {
+	opacity: .45;
+	cursor: default;
+}
+
+.xingbei-comics .comic-library {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	box-sizing: border-box;
+	padding: 20px clamp(12px, 4vw, 38px) 30px;
+}
+
+.xingbei-comics .comic-library > section {
+	max-width: 1040px;
+	margin: 0 auto 24px;
+}
+
+.xingbei-comics .comic-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: clamp(8px, 2vw, 18px);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.xingbei-comics .comic-card {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	padding: 0;
+	text-align: left;
+}
+
+.xingbei-comics .comic-card img {
+	display: block;
+	width: 100%;
+	height: auto;
+	background: #213d5e;
+}
+
+.xingbei-comics .comic-card span {
+	padding: 8px 10px;
+}
+
+.xingbei-comics .comic-reader {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.xingbei-comics .comic-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 8px;
+	background: #122642;
+}
+
+.xingbei-comics .comic-position {
+	min-width: 38px;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
+.xingbei-comics .comic-page {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+
+.xingbei-comics .comic-page img {
+	display: block;
+	width: min(100%, 820px);
+	height: auto;
+	margin: 0 auto;
+}
+
+.xingbei-comics .comic-page.comic-enlarged img {
+	width: auto;
+	max-width: none;
+}
+
+@media (max-width: 640px) {
+	.xingbei-comics .comic-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.xingbei-comics .comic-toolbar button {
+		padding-inline: 7px;
+		font-size: 14px;
+	}
+}

@@ -865,7 +865,10 @@ body.wmb-ui-optimized #splash > div[link="tutorial"] {
     body.wmb-ui-optimized #splash > div[link="illustration"] { grid-column: 4 / span 4; grid-row: 4 / span 2; }
     body.wmb-ui-optimized #splash > div[link="leaderboard"] { grid-column: 8 / span 2; grid-row: 4 / span 2; }
     body.wmb-ui-optimized #splash > div[link="tutorial"] { grid-column: 4 / span 2; grid-row: 6 / span 2; }
-    body.wmb-ui-optimized #splash > div[link="nightmarePve"] { grid-column: 6 / span 2; grid-row: 6 / span 2; }
+    body.wmb-ui-optimized #splash > div[link="comics"] { grid-column: 6 / span 2; grid-row: 6 / span 2; }
+    body.wmb-ui-optimized #splash:has(> div[link="nightmarePve"]) > div[link="tutorial"] { grid-column: 3 / span 2; }
+    body.wmb-ui-optimized #splash:has(> div[link="nightmarePve"]) > div[link="comics"] { grid-column: 5 / span 2; }
+    body.wmb-ui-optimized #splash > div[link="nightmarePve"] { grid-column: 7 / span 2; grid-row: 6 / span 2; }
 }
 
 /* 主菜单采用明亮Q版角色配图，沿用项目中的默认角色原型。 */
@@ -876,6 +879,7 @@ body.wmb-ui-optimized #splash > div[link="offlineChoose"] > .avatar { background
 body.wmb-ui-optimized #splash > div[link="illustration"] > .avatar { background-image: url("image/splash_gallery.webp") !important; }
 body.wmb-ui-optimized #splash > div[link="leaderboard"] > .avatar { background-image: url("image/splash_leaderboard.webp") !important; }
 body.wmb-ui-optimized #splash > div[link="tutorial"] > .avatar { background-image: url("image/splash_tutorial.webp") !important; }
+body.wmb-ui-optimized #splash > div[link="comics"] > .avatar { background-position: center 35%; }
 
 /* 联机大厅按钮沿用核心的 left/left2 横向偏移；反馈状态不能覆盖它。 */
 body.wmb-ui-optimized .connectevents.wmb-connect-hall-button.left {

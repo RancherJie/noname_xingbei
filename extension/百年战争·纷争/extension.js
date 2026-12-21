@@ -17,7 +17,8 @@ game.import('extension', function (lib, game, ui, get, ai, _status) {
         return cards.filter(card => lib.filter.cardDiscardable(card, player, skill));
     }
     function bnzzFzDiscardHand(player, count, skill, prompt) {
-        if (count > 0 && bnzzFzDiscardableHand(player, skill).length >= count) {
+        count = Math.min(count, bnzzFzDiscardableHand(player, skill).length);
+        if (count > 0) {
             return player.chooseToDiscard('h', count, true, prompt);
         }
     }
@@ -787,7 +788,7 @@ async function liaoduo_clearLock(owner) {
     }
 }
 Object.assign(cards, {
-    bnzz_fz_lieHunJinDan_card: { type: 'zhuanShu', enable: false, vanish: true, fullskin: false, image: 'ext:百年战争·纷争/mark_bnzz_lieHunJinDan.webp' }
+    bnzz_fz_lieHunJinDan_card: { type: 'zhuanShu', enable: false, vanish: true, fullskin: true, image: 'ext:百年战争·纷争/mark_bnzz_lieHunJinDan.webp' }
 });
 Object.assign(cardTranslate, {
     bnzz_fz_lieHunJinDan_card: '猎魂烬弹'
@@ -871,7 +872,7 @@ Object.assign(skills, {
             const target = event.targets?.[0];
             if (!target?.isIn() || target.side === player.side) return;
             await liaoduo_removeBullet(player);
-            const card = game.createCard2('bnzz_fz_lieHunJinDan_card');
+            const card = game.createCard2('bnzz_fz_lieHunJinDan_card', '', '');
             card.storage ||= {}; card.storage.bnzzFzHunter = player.playerid;
             target.addSkill('bnzz_fz_lieHunJinDan_cardEffect');
             await target.addToExpansion(card, 'gain2').set('gaintag', ['bnzz_fz_lieHunJinDan_cardEffect']);
@@ -926,7 +927,10 @@ Object.assign(skills, {
     bnzz_fz_lieHunJinDan_cardEffect: {
         mark: true, markimage: bnzzFzMarkImage('lieHunJinDan'),
         intro: {
-            name: '猎魂烬弹', content: 'expansion', markcount: 'expansion',
+            name: '猎魂烬弹', content: 'expansion', markcount(storage, player) {
+                const count = player.countExpansions('bnzz_fz_lieHunJinDan_cardEffect');
+                return count > 1 ? count : 0;
+            },
             mark: bnzzFzExclusiveMark('bnzz_fz_lieHunJinDan_card', 'bnzz_fz_lieHunJinDan_cardEffect')
         },
         onremove(player, skill) { const list = player.getExpansions(skill); if (list.length) player.loseToDiscardpile(list); }
@@ -1051,6 +1055,16 @@ characters.bnzz_fz_heiGuangLieRen = ['bnzz_fz_heiGuangLieRen_name', 'jiGroup', 4
     ['bnzz_fz_wuJinZhuiZhu', 'bnzz_fz_shenYuanLiRen', 'bnzz_fz_huiGuiBenYuan', 'bnzz_fz_lieHunJinDan', 'bnzz_fz_geLieYiShan', 'bnzz_fz_siZhiXiuYin', 'bnzz_fz_lieHunJinDan_cardIntro', 'bnzz_fz_zhuiLie', 'bnzz_fz_benYuan'], []];
 
 
+async function fz_placeSingle(player,cards,tag) {
+    await player.addGaiPai(cards,tag,true);
+    const held=player.getGaiPai(tag);
+    if(held.length>1){
+        const result=await player.chooseCardButton(held,held.length-1,true,get.translation(tag)).set('ai',b=>8-get.value(b.link)).forResult();
+        await player.discard(result.links,tag).set('visible',true);
+    }
+    return player.getGaiPai(tag)[0];
+}
+
 // 四季旅狐·月铃。独立片段；外层提供 lib/game/ui/get/ai/_status 及 skills/translate/characters。
 Object.assign(skills, {
     bnzz_fz_shiJieJiangLin: {
@@ -1058,7 +1072,7 @@ Object.assign(skills, {
         type: 'qiDong',
         trigger: { player: 'qiDong' },
         filter(event, player) {
-            return player.countCards('h') > 0 && player.countGaiPai('bnzz_fz_jiJie') < 1;
+            return player.countCards('h') > 0;
         },
         async cost(event, trigger, player) {
             event.result = await player.chooseCard('h', 1, '时节降临：展示1张手牌并放置为【季节】')
@@ -1074,14 +1088,14 @@ Object.assign(skills, {
         },
         async content(event, trigger, player) {
             const card = event.cards?.[0];
-            if (!card || !player.getCards('h').includes(card) || player.countGaiPai('bnzz_fz_jiJie') >= 1) return;
+            if (!card || !player.getCards('h').includes(card)) return;
             await player.showCards([card], '时节降临：展示【季节】');
-            if (!player.getCards('h').includes(card) || player.countGaiPai('bnzz_fz_jiJie') >= 1) return;
-            await player.addGaiPai([card], 'bnzz_fz_jiJie', true);
-            if (!player.getGaiPai('bnzz_fz_jiJie').includes(card)) return;
+            if (!player.getCards('h').includes(card)) return;
+            const season = await fz_placeSingle(player, [card], 'bnzz_fz_jiJie');
+            if (!season) return;
             game.broadcastAll(function (target, element) {
                 target.storage.bnzz_fz_shiJieJiangLin_bonus = element;
-            }, player, get.xiBie(card));
+            }, player, get.xiBie(season));
             player.syncStorage('bnzz_fz_shiJieJiangLin_bonus');
             player.addTempSkill('bnzz_fz_shiJieJiangLin_bonus', { global: 'phaseAfter' });
         }
@@ -1755,7 +1769,7 @@ Object.assign(skills, {
                 return;
             }
             if(mola_dragonPresent())return;
-            const next=p.addToExpansion(game.createCard2('bnzz_fz_wangLingGuLong_card'),'gain2');next.gaintag.add('bnzz_fz_wangLingGuLong');await next;
+            const next=p.addToExpansion(game.createCard2('bnzz_fz_wangLingGuLong_card', '', ''),'gain2');next.gaintag.add('bnzz_fz_wangLingGuLong');await next;
             p.addTempSkill('bnzz_fz_hunJi_noLongJi',{global:'phaseAfter'});
             const souls=p.getGaiPai('bnzz_fz_wangHun').filter(c=>mola_canStack(p,c));
             if(!souls.length)return;
@@ -1985,7 +1999,7 @@ Object.assign(skills,{
         init(){['bnzz_fz_paiChi','bnzz_fz_paiChi_pile','bnzz_fz_paiChi_begin','bnzz_fz_paiChi_lossBefore','bnzz_fz_paiChi_lossAfter','bnzz_fz_paiChi_ordering','bnzz_fz_paiChi_finish'].forEach(id=>game.addGlobalSkill(id));},
         filter(e,p){return p.canBiShaBaoShi()&&p.countZhiShiWu('bnzz_fz_aoShu')>0&&game.hasPlayer(t=>t!==p&&!lisa_hasRepulsion(t));},
         filterTarget(c,p,t){return t!==p&&!lisa_hasRepulsion(t);},
-        async content(e,t,p){const target=e.target;if(!target?.isIn()||lisa_hasRepulsion(target)||!p.canBiShaBaoShi()||p.countZhiShiWu('bnzz_fz_aoShu')<1)return;await p.removeBiShaBaoShi();await p.removeZhiShiWu('bnzz_fz_aoShu',1);const next=target.addToExpansion(game.createCard2('bnzz_fz_paiChi_card'),'gain2');next.gaintag.add('bnzz_fz_paiChi');await next;},
+        async content(e,t,p){const target=e.target;if(!target?.isIn()||lisa_hasRepulsion(target)||!p.canBiShaBaoShi()||p.countZhiShiWu('bnzz_fz_aoShu')<1)return;await p.removeBiShaBaoShi();await p.removeZhiShiWu('bnzz_fz_aoShu',1);const next=target.addToExpansion(game.createCard2('bnzz_fz_paiChi_card', '', ''),'gain2');next.gaintag.add('bnzz_fz_paiChi');await next;},
         ai:{baoShi:true,order:3,result:{target(player,target){return -get.attitude(player,target)*(1+target.countCards('h')*0.12);}}}
     },
     bnzz_fz_paiChi: {
@@ -2149,7 +2163,7 @@ Object.assign(skills,{
             const target=e.target;
             if(!target?.isIn()||target===p||target.side!==p.side||muyue_seal(target)||muyue_holder(p)||!p.canBiShaBaoShi())return;
             await p.removeBiShaBaoShi();
-            const next=target.addToExpansion(game.createCard2('bnzz_fz_siXiangShenYin_card'),'gain2');next.gaintag.add('bnzz_fz_siXiangShenYin');await next;
+            const next=target.addToExpansion(game.createCard2('bnzz_fz_siXiangShenYin_card', '', ''),'gain2');next.gaintag.add('bnzz_fz_siXiangShenYin');await next;
             muyue_setSource(target,p);
             await bnzzFzDiscardHand(p,1,'bnzz_fz_lianJieYiShi','链接仪式：弃置1张手牌');
         },ai:{baoShi:true,order:3,result:{target:1}}
@@ -2248,9 +2262,14 @@ Object.assign(skills,{
         }
     },
     bnzz_fz_shenYin_feng:{
-        audio:false,mark:true,marktext:'龙',markimage:bnzzFzMarkImage('qingLong'),intro:{content:'本回合仅一次，攻击行动或法术行动后，受到3点法术伤害并获得同类额外行动。'},
-        forced:true,trigger:{player:['gongJiEnd','faShuEnd']},
+        audio:false,mark:true,marktext:'龙',markimage:bnzzFzMarkImage('qingLong'),intro:{content:'本回合限1次，攻击行动或法术行动结束时，你可以对自己造成3点法术伤害，+1同类行动。'},
+        trigger:{player:['gongJiEnd','faShuEnd']},
         filter(e,p){return _status.currentPhase===p&&!p.hasSkill('bnzz_fz_shenYin_feng_used')&&!!muyue_action(e,p);},
+        async cost(e,t,p){
+            const choice=p.hp>3;
+            e.result=await p.chooseBool('是否发动【青龙加护】？对自己造成3点法术伤害，+1同类行动。')
+                .set('choice',choice).set('ai',function(){return _status.event.choice;}).forResult();
+        },
         async content(e,t,p){
             if(!muyue_action(t,p)||p.hasSkill('bnzz_fz_shenYin_feng_used'))return;
             p.addTempSkill('bnzz_fz_shenYin_feng_used',{global:'phaseAfter'});
@@ -2262,12 +2281,19 @@ Object.assign(skills,{
     },
     bnzz_fz_shenYin_feng_used:{charlotte:true},
     bnzz_fz_shenYin_di:{
-        audio:false,mark:true,marktext:'虎',markimage:bnzzFzMarkImage('baiHu'),intro:{content:'本回合每次攻击行动或法术行动后，弃置1张手牌。'},
-        forced:true,trigger:{player:['gongJiEnd','faShuEnd']},
+        audio:false,mark:true,marktext:'虎',markimage:bnzzFzMarkImage('baiHu'),intro:{content:'本回合攻击行动或法术行动结束时，你可以弃置1张牌。'},
+        trigger:{player:['gongJiEnd','faShuEnd']},
         filter(e,p){return _status.currentPhase===p&&p.countCards('h')>0&&!!muyue_action(e,p);},
+        async cost(e,t,p){
+            e.result=await p.chooseCard('h',1,'是否发动【白虎加护】？选择1张手牌弃置。')
+                .set('filterCard',function(card,player){return lib.filter.cardDiscardable(card,player,'bnzz_fz_shenYin_di');})
+                .set('ai',function(card){return 4-get.value(card);}).forResult();
+        },
         async content(e,t,p){
-            const discard=bnzzFzDiscardHand(p,1,'bnzz_fz_shenYin_di','白虎：弃置1张手牌');
-            if(discard&&(await discard.forResult())?.bool)game.trySkillAudio('bnzz_fz_shenYin_di',p,true,null,null,[true]);
+            const card=e.cards?.[0];
+            if(!card||!p.getCards('h').includes(card)||!lib.filter.cardDiscardable(card,p,'bnzz_fz_shenYin_di'))return;
+            await p.discard([card]);
+            if(!p.getCards('h').includes(card))game.trySkillAudio('bnzz_fz_shenYin_di',p,true,null,null,[true]);
         }
     },
     bnzz_fz_shenYin_huo:{
@@ -2308,10 +2334,10 @@ Object.assign(skills,{
         }
     }
 });
-Object.assign(cards,{bnzz_fz_siXiangShenYin_card:{type:'special',enable:false,fullskin:false,image:'ext:百年战争·纷争/mark_bnzz_shiXiangShenYin.webp'}});
+Object.assign(cards,{bnzz_fz_siXiangShenYin_card:{type:'special',enable:false,fullskin:true,image:'ext:百年战争·纷争/mark_bnzz_shiXiangShenYin.webp'}});
 Object.assign(cardTranslate,{
     bnzz_fz_siXiangShenYin_card:'四象神印',
-    bnzz_fz_siXiangShenYin_card_info:"<span class='greentext'>被动【四象交替】</span><br><span style=\"color:#E6B85C\">（当前系别已有叠牌时）</span>其他我方角色不能选择该系发动【神印加护】。<br><span style=\"color:#E6B85C\">（持有者回合结束时，已叠放4张牌）</span>将<span style=\"color:#9A7027\">【四象神印】</span>及其叠牌交给四象神使。<br><span class='greentext'>响应【神印加护】</span><br><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系，本回合你的【攻击行动】或【法术行动】结束时）</span>弃1张手牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系，本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。"
+    bnzz_fz_siXiangShenYin_card_info:"<span class='greentext'>被动【四象交替】</span><br><span style=\"color:#E6B85C\">（当前系别已有叠牌时）</span>其他我方角色不能选择该系发动【神印加护】。<br><span style=\"color:#E6B85C\">（持有者回合结束时，已叠放4张牌）</span>将<span style=\"color:#9A7027\">【四象神印】</span>及其叠牌交给四象神使。<br><span class='greentext'>响应【神印加护】</span><br><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>你可以对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系，本回合你的【攻击行动】或【法术行动】结束时）</span>你可以弃1张牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系，本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。"
 });
 Object.assign(translate,{
     bnzz_fz_siXiangShenShi:'四象神使',bnzz_fz_siXiangShenShi_name:'五十岚睦月',
@@ -2321,10 +2347,10 @@ Object.assign(translate,{
     bnzz_fz_siXiangJieFang:'被动【四象解放】',bnzz_fz_siXiangJieFang_info:"<!--diy-skill-description--><span style=\"color:#E6B85C\">（你发动【神印加护】时）</span>改为移除对应系别的叠牌作为费用，仍摸1张牌，可以继续发动其他符合条件的加护。<br><span style=\"color:#E6B85C\">（移除全部叠牌后）</span>对目标角色造成1点法术伤害③，移除<span style=\"color:#9A7027\">【四象神印】</span>。",
     bnzz_fz_shenShiChuanDao:'响应【神识传导】',bnzz_fz_shenShiChuanDao_info:"<!--diy-skill-description--><span class='lan'>【水晶】</span><span style=\"color:#E6B85C\">（队友发动你的</span><span style=\"color:#9A7027\">【四象神印】</span><span style=\"color:#E6B85C\">的【神印加护】时）</span>将该角色的摸牌改为你交给该角色1张手牌。",
     bnzz_fz_lianJieYiShi:'法术【链接仪式】',bnzz_fz_lianJieYiShi_info:"<!--diy-skill-description--><span style=\"color:#E02B17\">【宝石】</span>将<span style=\"color:#9A7027\">【四象神印】</span>放置于目标队友面前，你弃1张牌。",
-    bnzz_fz_siXiangShenYin:'专属【四象神印】',bnzz_fz_siXiangShenYin_info:"<!--diy-skill-description--><span class='greentext'>被动【四象交替】</span><br><span style=\"color:#E6B85C\">（当前系别已有叠牌时）</span>其他我方角色不能选择该系发动【神印加护】。<br><span style=\"color:#E6B85C\">（持有者回合结束时，已叠放4张牌）</span>将<span style=\"color:#9A7027\">【四象神印】</span>及其叠牌交给四象神使。<br><span class='greentext'>响应【神印加护】</span><br><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系）（本回合你的【攻击行动】或【法术行动】结束时）</span>弃1张手牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系）（本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。",
+    bnzz_fz_siXiangShenYin:'专属【四象神印】',bnzz_fz_siXiangShenYin_info:"<!--diy-skill-description--><span class='greentext'>被动【四象交替】</span><br><span style=\"color:#E6B85C\">（当前系别已有叠牌时）</span>其他我方角色不能选择该系发动【神印加护】。<br><span style=\"color:#E6B85C\">（持有者回合结束时，已叠放4张牌）</span>将<span style=\"color:#9A7027\">【四象神印】</span>及其叠牌交给四象神使。<br><span class='greentext'>响应【神印加护】</span><br><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>你可以对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系）（本回合你的【攻击行动】或【法术行动】结束时）</span>你可以弃1张牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系）（本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。",
     bnzz_fz_shenYin_pile:'神印叠牌',bnzz_fz_shenYin_pile_info:"<!--diy-skill-description-->展示型叠牌，每系至多1张，随<span style=\"color:#9A7027\">【四象神印】</span>一同转移。",
     bnzz_fz_siXiangJiaoTi:'被动【四象交替】',bnzz_fz_siXiangJiaoTi_info:"<!--diy-skill-description--><span style=\"color:#E6B85C\">（当前系别已有叠牌时）</span>其他我方角色不能选择该系发动【神印加护】。<br><span style=\"color:#E6B85C\">（持有者回合结束时，已叠放4张牌）</span>将<span style=\"color:#9A7027\">【四象神印】</span>及其叠牌交给四象神使。",
-    bnzz_fz_shenYinJiaHu:'响应【神印加护】',bnzz_fz_shenYinJiaHu_info:"<!--diy-skill-description--><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系）（本回合你的【攻击行动】或【法术行动】结束时）</span>弃1张手牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系）（本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。",
+    bnzz_fz_shenYinJiaHu:'响应【神印加护】',bnzz_fz_shenYinJiaHu_info:"<!--diy-skill-description--><span style=\"color:#E6B85C\">（你的回合开始时，弃1张尚未叠放系别的手牌【展示】并叠放，摸1张牌）</span>按弃牌系别执行对应效果：<br>·【青龙】<span style=\"color:#E6B85C\">（风系）</span>本回合限1次，<span style=\"color:#E6B85C\">（你的【攻击行动】或【法术行动】结束时）</span>你可以对自己造成3点法术伤害③，+1同类行动。<br>·【白虎】<span style=\"color:#E6B85C\">（地系）（本回合你的【攻击行动】或【法术行动】结束时）</span>你可以弃1张牌。<br>·【朱雀】<span style=\"color:#E6B85C\">（火系）</span>本回合你发动的攻击伤害+1。<br>·【玄武】<span style=\"color:#E6B85C\">（水系）（本回合执行【特殊行动】后）</span>+1【治疗】；本回合【购买】增加的【星石】改为<span style=\"color:#E02B17\">【宝石】</span>。",
     bnzz_fz_shenYin_feng:'青龙',bnzz_fz_shenYin_di:'白虎',bnzz_fz_shenYin_huo:'朱雀',bnzz_fz_shenYin_shui:'玄武',bnzz_fz_shenYin_shui_buy:'玄武',bnzz_fz_shenYin_feng_used:'青龙已触发'
 });
 characters.bnzz_fz_siXiangShenShi=['bnzz_fz_siXiangShenShi_name','yongGroup',4.5,['bnzz_fz_shenShiZhiYi','bnzz_fz_lingHunTongDiao','bnzz_fz_siXiangJieFang','bnzz_fz_shenShiChuanDao','bnzz_fz_lianJieYiShi','bnzz_fz_siXiangShenYin'],[]];
@@ -2343,7 +2369,7 @@ async function mipa_addStack(player, cards) {
 function mipa_parent(event) { return event && (typeof event.getParent === 'function' ? event.getParent() : event.parent); }
 async function mipa_place(player) {
     if (game.hasPlayer(p => mipa_has(p))) return false;
-    const card = game.createCard2('bnzz_fz_yuanSuFuWen_card');
+    const card = game.createCard2('bnzz_fz_yuanSuFuWen_card', '', '');
     const next = player.addToExpansion(card, 'gain2'); next.gaintag.add(mipa_rune); await next;
     return mipa_has(player);
 }
@@ -2433,10 +2459,9 @@ Object.assign(skills, {
             }).set('ai', target => get.attitude(_status.event.player, target)).forResult();
             if (!selected.bool) return;
             const paid = await selected.targets[0].chooseToDiscard('h', 1, true, '闪耀铭刻：弃1张非圣光牌【展示】', card => get.name(card) !== 'shengGuang').set('showCards', true).forResult();
-            if (!paid.cards?.length) return;
-            const card = paid.cards[0];
-            const copy = { name: get.name(card), xiBie: get.xiBie(card), mingGe: get.mingGe(card), duYou: get.duYou(card), isCard: true };
-            await player.chooseUseTarget(copy, true).set('action', true);
+            const card = paid.cards?.[0];
+            if (!paid.bool || !card || get.position(card, true) !== 'd') return;
+            await player.chooseUseTarget(card, true).set('action', true);
         },
         ai: { order: 5, result: { player: 1 } },
     },
@@ -2634,12 +2659,10 @@ Object.assign(skills, {
     bnzz_fz_shenFaZuiZhuang: {
         audio: false, forced: true, trigger: { player: 'phaseBegin' },
         async content(event, trigger, player) {
-            const old = kalibo_cards(player);
-            if (old.length) await player.discard(old, kalibo_book).set('visible', true);
-            const cards = get.cards(1);
-            await player.addGaiPai(cards, kalibo_book, true);
+            const book = await fz_placeSingle(player, get.cards(1), kalibo_book);
+            if (!book) return;
             event.bnzzFzBook = true;
-            event.bnzzFzShown = cards;
+            event.bnzzFzShown = [book];
             await event.trigger('bnzz_fz_kaliboBookPlaced');
         },
         group: 'bnzz_fz_shenFaZuiZhuang_remove',
@@ -3587,14 +3610,14 @@ Object.assign(skills, {
                 player.countGaiPai('bnzz_fz_ningShi') < 6 && xialei_discardPool(event).length > 0;
         },
         async cost(event, trigger, player) {
-            const cards = xialei_discardPool(trigger), max = player.countGaiPai('bnzz_fz_ningShi') > 0 ? 1 : Math.min(6, cards.length);
+            const cards = xialei_discardPool(trigger), max = player.countGaiPai('bnzz_fz_ningShi') > 0 ? 1 : cards.length;
             const result = await player.chooseCardButton(cards, [1, max], '秘法洞察：将爆牌弃牌作为【凝视】').set('ai', b => 5 + get.value(b.link)).forResult();
             event.result = { bool: !!result?.bool, cost_data: result?.links };
         },
         async content(event, trigger, player) {
-            const max = player.countGaiPai('bnzz_fz_ningShi') > 0 ? 1 : 6;
+            const held = player.countGaiPai('bnzz_fz_ningShi');
             const cards = (event.cost_data || []).filter(c => get.position(c, true) === 'd');
-            if (!cards.length || cards.length > max || player.countGaiPai('bnzz_fz_ningShi') >= 6) return;
+            if (!cards.length || held >= 6 || (held && cards.length > 1)) return;
             await xialei_place(player, cards);
         }
     },
@@ -4588,7 +4611,7 @@ characters.bnzz_fz_shouLingYingCi = ['bnzz_fz_shouLingYingCi_name', 'xueGroup', 
         skills[id].logAudio = effect => effect === true && skills[id].audio;
     }
     return {
-        name: '百年战争·纷争', version: '0.1.0-dev', connect: true, editable: false,
+        name: '百年战争·纷争', version: '0.1.3-dev', connect: true, editable: false,
         content: function () {}, help: {},
         config: {
             voiceAudio: {
@@ -4627,7 +4650,7 @@ characters.bnzz_fz_shouLingYingCi = ['bnzz_fz_shouLingYingCi_name', 'xueGroup', 
             skill: { skill: skills, translate: translate },
             card: { card: cards, translate: cardTranslate, list: [] },
             intro: '百年战争系列第二篇，收录16名原创角色及其技能、专属牌与资源机制，呈现五大阵营冲突中的策略交锋与角色协作。',
-            author: '北风/蒙牛', diskURL: '', forumURL: '', version: '0.1.0-dev'
+            author: '北风/蒙牛', diskURL: '', forumURL: '', version: '0.1.3-dev'
         },
         files: {
             character: Object.keys(characters).map(id => 'bnzz_' + id.replace(/^bnzz_fz_/, '') + '.webp'),

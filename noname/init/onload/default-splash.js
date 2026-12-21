@@ -62,6 +62,7 @@ export class DefaultSplash {
 	}
 
 	handle(mode) {
+		if (mode === "comics") return "image/comics/cover.webp";
 		return lib.path.join(this.path, `${mode}.jpg`);
 	}
 

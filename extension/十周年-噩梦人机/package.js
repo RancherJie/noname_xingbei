@@ -1,9 +1,9 @@
-extension["十周年噩梦人机"] = {
+extension["十周年-噩梦人机"] = {
     intro: "内置十周年AI优化版，为十周年及破晓共99名独立角色提供198项噩梦强化，支持最多三名玩家联机合作 PvE。",
     author: "蒙牛 / Codex",
     netdisk: "",
     forum: "",
-    version: "1.10",
+    version: "1.11",
     files: [
         "info.json",
         "README.md",

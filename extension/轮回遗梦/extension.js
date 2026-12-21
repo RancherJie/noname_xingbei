@@ -1197,19 +1197,26 @@ game.import('extension', function(lib, game, ui, get, ai, _status) {
         },
         dew:p=>p.getExpansions('lhym_huaLu'),
         shadows:p=>p.getExpansions('lhym_canYingPai'),
+        async addShadows(p,cs){
+            await p.addGaiPai(cs,'lhym_canYingPai');
+            const held=C.shadows(p);
+            if(held.length<=4)return;
+            const r=await p.chooseCardButton(held,held.length-4,true,get.translation('lhym_canYingPai')).set('ai',b=>8-get.value(b.link)).forResult();
+            await p.discard(r.links,'lhym_canYingPai');
+        },
         red:p=>p.storage.lhym_red===true,
-        canTwin:p=>C.shadows(p).length>0||C.shadows(p).length<4&&p.countCards('h',c=>get.type(c)==='gongJi')>0,
+        canTwin:p=>C.shadows(p).length>0||p.countCards('h',c=>get.type(c)==='gongJi')>0,
         async twin(p,free=false){
             if(!C.canTwin(p)||(!free&&!p.canBiShaShuiJing()))return;
             const red=C.red(p);if(!free)await p.removeBiShaShuiJing();C.form(p,!red);
             V.batch(p,free?['longKui/resonance_'+(red?'red':'blue')]:red?['longKui/twin_red']:['longKui/twin_blue','longKui/twin_reply'],_status.event);
             const opts=[];
-            if(C.shadows(p).length<4&&p.countCards('h',c=>get.type(c)==='gongJi')>0)opts.push('收入残影');
+            if(p.countCards('h',c=>get.type(c)==='gongJi')>0)opts.push('收入残影');
             if(C.shadows(p).length>0)opts.push('取回残影');
             const choice=opts.length===1?opts[0]:await p.chooseControl(opts).set('prompt','双生：选择转形后的效果').set('ai',()=>0).forResultControl();
             if(choice==='收入残影'){
                 const cs=await p.chooseCard('h',1,true,c=>get.type(c)==='gongJi').set('ai',c=>8-get.value(c)).forResultCards()||[];
-                if(cs.length)await p.addGaiPai(cs,'lhym_canYingPai');
+                if(cs.length)await C.addShadows(p,cs);
             }else if(choice==='取回残影'){
                 const cs=await C.pick(p,C.shadows(p),'双生：将1张残影收入手牌',1,true);
                 if(cs.length)await p.gain(cs,'gain2');
@@ -1861,9 +1868,9 @@ game.import('extension', function(lib, game, ui, get, ai, _status) {
                 trigger.lhym_returnBlue=true;
                 if(x==='原系增伤')trigger.changeDamageNum(1);else{trigger.card={...trigger.card,xiBie:x};if(x==='an')trigger.canYingZhan=false;}
             }},
-        lhym_buYuan:{trigger:{source:'gongJiMingZhong'},direct:true,filter:(e,p)=>C.red(p)&&!e.yingZhan&&e.lhym_shadow&&C.shadows(p).length<4&&p.countCards('h',c=>get.type(c)==='gongJi')>0,
+        lhym_buYuan:{trigger:{source:'gongJiMingZhong'},direct:true,filter:(e,p)=>C.red(p)&&!e.yingZhan&&e.lhym_shadow&&p.countCards('h',c=>get.type(c)==='gongJi')>0,
             content:async function(event,trigger,player){const cs=await player.chooseCard('h',1,'不愿归去：暗置1张攻击牌为残影',c=>get.type(c)==='gongJi').set('ai',c=>7-get.value(c)).forResultCards()||[];
-                if(cs.length){player.logSkill('lhym_buYuan');V.say(player,'longKui/buYuan',event);await player.addGaiPai(cs,'lhym_canYingPai');trigger.lhym_returnBlue=false;}
+                if(cs.length){player.logSkill('lhym_buYuan');V.say(player,'longKui/buYuan',event);await C.addShadows(player,cs);trigger.lhym_returnBlue=false;}
             }},
         lhym_guiLan:{trigger:{player:'gongJiEnd'},forced:true,popup:false,filter:e=>e.lhym_returnBlue===true,content:async function(event,trigger,player){C.form(player,false);}},
         lhym_huanGui:{type:'faShu',enable:'faShu',filter:(e,p)=>C.red(p)&&p.canBiShaBaoShi()&&C.shadows(p).length>0,
@@ -2124,7 +2131,7 @@ game.import('extension', function(lib, game, ui, get, ai, _status) {
             // 这里保持为空，避免单机/联机出现双份武将定义。
             character:{character:{},translate:{},characterTitle:{},characterIntro:{}},
             card:{card:{},translate:{},list:[]},skill:{skill,translate},
-            intro:'仙剑奇侠传三主题角色包：景天、雪见、龙葵、邪剑仙。',author:'蒙牛',version:'1.3',diskURL:'',forumURL:'',
+            intro:'仙剑奇侠传三主题角色包：景天、雪见、龙葵、邪剑仙。',author:'蒙牛',version:'1.4',diskURL:'',forumURL:'',
         },
         files:{character:['jingTian_moJian.webp','jingTian_zhenYaoJian.webp','xueJian.webp','longKui_blue.webp','longKui_red.webp','xieJianXian.webp','xieLing.webp'],card:[],skill:markFiles,audio:V.files.concat(['audio/bgm/yuJianJiangHu.mp3','audio/bgm/yuManTang.mp3','audio/bgm/qingYuAn.mp3','audio/bgm/zhuShaBian.mp3','audio/bgm/huanHunCao.mp3','audio/bgm/linWei.mp3','audio/bgm/linWeiBianDiao.mp3'])},
     };

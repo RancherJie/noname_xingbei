@@ -129,7 +129,7 @@
 - **己方电脑也获得强化**：关闭后只强化玩家的敌方AI；
 - **显示噩梦强化技能**：供后续技能模块决定是否展示技能图标和说明；
 - **噩梦强化等级**：预留标准、强化、极限三个档位；
-- **允许噩梦AI使用隐藏信息**：默认关闭，后续技能与决策模块必须主动读取此配置才可使用隐藏信息。
+- **AI 有20%机会获知手牌**：默认启用。每个电脑角色从自己的首个回合起，对每名其他角色在首次需要手牌信息时独立判定，20% 时可以读取该角色当前手牌。结果沿用至这个电脑角色的下个回合。未获知时按已知手牌、手牌张数和基础牌堆比例估算。关闭后只使用这些可知信息。
 
 ## 已实现范围
 
@@ -160,7 +160,7 @@ lib.xingBeiNightmare.register(
 ```js
 lib.xingBeiNightmare.isNightmareAi(player);
 lib.xingBeiNightmare.strength();
-lib.xingBeiNightmare.mayUseHiddenInformation();
+lib.xingBeiNightmare.mayUseHiddenInformation(player, target);
 lib.xingBeiNightmare.showSkills();
 ```
 

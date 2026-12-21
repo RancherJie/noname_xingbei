@@ -3,7 +3,7 @@ extension["创世纪"]={
     author:"蒙牛",
     netdisk:"",
     forum:"",
-    version:"2.6",
+    version:"2.8",
     files:[
     "info.json",
     "README.md",

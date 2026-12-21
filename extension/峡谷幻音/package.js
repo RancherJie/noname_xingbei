@@ -3,7 +3,7 @@ extension["峡谷幻音"]={
     author:"蒙牛",
     netdisk:"",
     forum:"",
-    version:"1.10",
+    version:"1.11",
     files:[
     "info.json",
     "README.md",
