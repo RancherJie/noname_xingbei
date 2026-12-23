@@ -3481,7 +3481,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                         if (get.shiQi(!player.side) <= after) score += 20;
                         if (treatment - actualCost <= 0) score -= 1.1;
                         if (score > bestScore) {
-                            best = amount;
+                            best = amount - 1; // chooseControl 的数字返回值是选项下标
                             bestScore = score;
                         }
                     }
@@ -3847,7 +3847,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 list.push("cancel2");
                 var result = await player.chooseControl(list)
                     .set("prompt", "是否发动【地枪】<br>" + lib.translate.diQiang_info)
-                    .set("choice", plan.amount && plan.score >= 0.1 ? plan.amount : "cancel2")
+                    .set("choice", plan.amount && plan.score >= 0.1 ? list.indexOf(plan.amount) : "cancel2")
                     .set("ai", function () { return _status.event.choice; }).forResult();
                 var control = result && result.control;
                 var amount = parseInt(control, 10);
@@ -7775,30 +7775,41 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
     }
 
     function patchXueZhiWuNvActionChain(helper) {
+        // 当前绑定对象的上限已经改变，比较保留和换绑时不能再扣一次。
+        function linkTargetValue(player, target, bleeding) {
+            if (!target || target == player || (target.side == player.side) != bleeding) return -Infinity;
+            var current = player.storage.tongShengGongSi_target == target;
+            var limit = target.getHandcardLimit();
+            if (current) limit += player.isHengZhi() ? -1 : 2;
+            var hand = target.countCards("h");
+            if (bleeding) return 2 + Math.min(0, hand - limit) * 0.25 + Math.max(0, hand - limit);
+            var loss = current ? 0 : Math.max(0, hand - Math.max(0, limit - 2));
+            return 2 + Math.min(0, hand - limit + 2) * 0.35 + loss * 3;
+        }
         var sorrow = lib.skill && lib.skill.xueZhiAiShang;
         if (sorrow && markPatched(sorrow, "fullActionChain")) {
-            function linkTargetValue(player, target) {
-                if (!target || target == player) return -Infinity;
-                if (player.isHengZhi()) {
-                    if (target.side != player.side) return -Infinity;
-                    return 6 + Math.max(0, target.countCards("h") - target.getHandcardLimit()) * 2;
-                }
-                if (target.side == player.side) return -Infinity;
-                return 5 + Math.max(0, target.countCards("h") - target.getHandcardLimit() + 2) * 2;
-            }
         lib["十周年噩梦人机_callbacks"] = lib["十周年噩梦人机_callbacks"] || {};
         lib["十周年噩梦人机_callbacks"]["online_linkTargetValue_371615"] = linkTargetValue;
 
             sorrow.check = function (event, player) {
                 var current = player.storage.tongShengGongSi_target;
-                if (!current || !(player.canGongJi() || player.canFaShu())) return false;
-                var selfRisk = helper.selfDamageRisk(player, 2);
-                var currentValue = linkTargetValue(player, current);
-                var bestValue = -Infinity;
+                if (!current || helper.canWinningSynthesis(event, player) || !(player.canGongJi() || player.canFaShu())) return false;
+                var bleeding = player.isHengZhi();
+                var damage = player.hasSkill("nightmare_xueQiZhuZai") ? 0 :
+                    (bleeding && player.hasSkill("nightmare_xianXueZhiPei") ? 1 : 2);
+                var loss = damage ? helper.overflowAfterDamage(player, damage) : 0;
+                if (loss >= get.shiQi(player.side)) return false;
+                var after = bleeding || loss > 0;
+                var currentValue = linkTargetValue(player, current, bleeding);
+                var bestValue = 0; // 可以取消选择，解除不利绑定
                 game.countPlayer(function (target) {
-                    if (target != current) bestValue = Math.max(bestValue, linkTargetValue(player, target));
+                    if (target != current) bestValue = Math.max(bestValue, linkTargetValue(player, target, after));
                 });
-                return bestValue > currentValue + selfRisk + 0.8;
+                // 仅在有安全余量且能保护满手队友时，接受一次非致命的自伤爆牌。
+                if (!bleeding && loss == 1 && get.shiQi(player.side) >= 4 && bestValue >= 2 && currentValue < 1) return true;
+                var risk = damage ? helper.selfDamageRisk(player, damage) : 0;
+                return bestValue > Math.max(0, currentValue) + risk + 0.8 ||
+                    (currentValue < 0 && loss == 0);
             };
             sorrow.content = async function (event, trigger, player) {
                 await player.faShuDamage(2, player);
@@ -7808,7 +7819,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 }).set("currentTarget", current).set("ai", function (target) {
                         var linkTargetValue = lib["十周年噩梦人机_callbacks"]["online_linkTargetValue_371615"];
 
-                    return linkTargetValue(_status.event.player, target);
+                    return linkTargetValue(_status.event.player, target, _status.event.player.isHengZhi());
                 }).forResult();
                 if (result.bool && result.targets && result.targets.length) {
                     lib.skill.tongShengGongSi.removeTongShengGongSiSkill(player, current);
@@ -7921,39 +7932,55 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 
         var together = lib.skill && lib.skill.tongShengGongSi;
         if (together && markPatched(together, "fullActionChain")) {
+            // 摸牌和降低上限造成的爆牌都不算伤害，不能据此预支流血收益。
+            function linkScore(player, target) {
+                var bleeding = player.isHengZhi();
+                var value = linkTargetValue(player, target, bleeding);
+                var baseLimit = player.getHandcardLimit();
+                var limit = bleeding ? baseLimit : Math.max(0, baseLimit - 2);
+                // 先摸两张并检查爆牌，之后才放置专属并改变上限。
+                var loss = Math.max(0, player.countCards("h") + 2 - limit);
+                if (loss >= get.shiQi(player.side) || value <= 0) return 0;
+                var enemyLoss = bleeding ? 0 : Math.max(0, target.countCards("h") - Math.max(0, target.getHandcardLimit() - 2));
+                if (enemyLoss >= get.shiQi(target.side) && enemyLoss > 0) return 25;
+                if (loss > enemyLoss) return 0;
+                return value - 3 * loss;
+            }
             together.ai.order = function (item, player) {
-                var futureLimit = player.getHandcardLimit() + (player.isHengZhi() ? 1 : -2);
-                if (player.countCards("h") + 2 > futureLimit) return 0;
-                return player.isHengZhi() ? 6.4 : 4.4;
+                var best = 0;
+                game.countPlayer(function (target) {
+                    best = Math.max(best, linkScore(player, target));
+                });
+                if (!best) return -100;
+                if (best >= 25) return 25;
+                // 有净收益时压过常规提炼和购买，不影响其他角色和制胜合成。
+                if (best > 2) return 9 + best * 0.2;
+                if (player.isHengZhi()) return 6.4;
+                return best >= 2 ? 5.2 : 3.8;
             };
-            together.ai.result.player = function (player) {
-                var futureLimit = player.getHandcardLimit() + (player.isHengZhi() ? 1 : -2);
-                return player.countCards("h") + 2 > futureLimit ? -10 : 1.5;
-            };
+            together.ai.result.player = function () { return 0; };
             together.ai.result.target = function (player, target) {
-                if (target == player) return -1;
-                if (player.isHengZhi()) {
-                    if (target.side != player.side) return 100;
-                    return 1.5 + Math.max(0, target.countCards("h") - target.getHandcardLimit());
-                }
-                if (target.side == player.side) return -100;
-                return -1.5 - Math.max(0, target.countCards("h") - target.getHandcardLimit()) * 1.5;
+                var score = linkScore(player, target);
+                return (target.side == player.side ? 1 : -1) * (score || -100);
             };
         }
 
         var curse = lib.skill && lib.skill.xueZhiZuZhou;
         if (curse && markPatched(curse, "fullActionChain")) {
             curse.ai.order = function (item, player) {
-                var relief = player.countCards("h") - player.getHandcardLimit();
-                return relief >= 2 ? 5.8 : 2.2;
+                if (game.hasPlayer(function (target) {
+                    return target.side != player.side && helper.overflowAfterDamage(target, 2) >= get.shiQi(target.side);
+                })) return 26;
+                var room = player.getHandcardLimit() - player.countCards("h");
+                return room <= 1 ? 6 : 2.2;
             };
             curse.ai.result.player = function (player) {
-                var relief = Math.max(0, player.countCards("h") - player.getHandcardLimit());
-                if (player.countCards("h") < 3 && relief == 0) return -3;
-                return relief * 1.4;
+                return Math.max(0, player.countCards("h") - player.getHandcardLimit() + 1);
             };
             curse.ai.result.target = function (player, target) {
-                return target.side == player.side ? -100 : -1 - helper.overflowAfterDamage(target, 2) * 2;
+                if (target.side == player.side) return -100;
+                var loss = helper.overflowAfterDamage(target, 2);
+                return loss >= get.shiQi(target.side) ? -30 : -1 - loss * 2;
             };
         }
     }
