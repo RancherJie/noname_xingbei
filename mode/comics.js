@@ -13,6 +13,66 @@ const categories = [
 		],
 	},
 	{
+		name: "风之剑圣教学",
+		width: 1086,
+		height: 1448,
+		chapters: [
+			{ title: "技能入门", image: "wind-sword-saint-1.webp" },
+			{ title: "三连击实战", image: "wind-sword-saint-2.webp" },
+			{ title: "变招练习", image: "wind-sword-saint-3.webp" },
+		],
+	},
+	{
+		name: "狂战士教学",
+		width: 1086,
+		height: 1448,
+		chapters: [
+			{ title: "技能入门", image: "berserker-1.webp" },
+			{ title: "伤害怎么算", image: "berserker-2.webp" },
+			{ title: "要用撕裂吗", image: "berserker-3.webp" },
+		],
+	},
+	{
+		name: "神箭手教学",
+		width: 1086,
+		height: 1448,
+		chapters: [
+			{ title: "技能入门", image: "archer-1.webp" },
+			{ title: "狙击实战", image: "archer-2.webp" },
+			{ title: "圣盾怎么打", image: "archer-3.webp" },
+		],
+	},
+	{
+		name: "封印师教学",
+		width: 1086,
+		height: 1448,
+		chapters: [
+			{ title: "技能入门", image: "sealer-1.webp" },
+			{ title: "火封实战", image: "sealer-2.webp" },
+			{ title: "五系束缚", image: "sealer-3.webp" },
+		],
+	},
+	{
+		name: "暗杀者教学",
+		width: 1086,
+		height: 1448,
+		chapters: [
+			{ title: "技能入门", image: "assassin-1.webp" },
+			{ title: "水影实战", image: "assassin-2.webp" },
+			{ title: "潜行出击", image: "assassin-3.webp" },
+		],
+	},
+	{
+		name: "圣女教学",
+		width: 1086,
+		height: 1448,
+		chapters: [
+			{ title: "技能入门", image: "saint-1.webp" },
+			{ title: "一牌四治疗", image: "saint-2.webp" },
+			{ title: "怜悯接圣疗", image: "saint-3.webp" },
+		],
+	},
+	{
 		name: "瘟疫法师教学",
 		width: 1086,
 		height: 1448,
