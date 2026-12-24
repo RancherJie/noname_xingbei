@@ -98,6 +98,28 @@ export function startRuleTutorial(chapter = 1) {
 			message.textContent = text;
 			placeHint();
 		}
+		// 纯讲解等待点击，出牌、响应和章节选择由原有操作推进。
+		async function explain(text, node, detail) {
+			say(text, node, detail);
+			const prompt = document.createElement("small");
+			prompt.textContent = "点击屏幕继续";
+			banner.append(prompt);
+			placeHint();
+			const next = document.createElement("button");
+			next.className = "tutorial-continue";
+			next.setAttribute("aria-label", prompt.textContent);
+			ui.window.append(next);
+			await new Promise(resolve => {
+				next.addEventListener("click", e => {
+					e.stopPropagation();
+					resolve();
+				}, { once: true });
+			});
+			next.remove();
+			prompt.remove();
+			placeHint();
+		}
+
 		function showChoices() {
 			for (const item of ui.window.querySelectorAll(focusSelector)) item.classList.remove("tutorial-focus");
 			if (extraHint) {
@@ -230,7 +252,7 @@ export function startRuleTutorial(chapter = 1) {
 			responseDemo = { type: "yingZhan", card: "shuiLianZhan" };
 			await turn(enemy, { card: "shuiLianZhan", target: me });
 			responseDemo = null;
-			say("应战让原攻落空，原增伤不会传给新攻击。应战命中给团队 1 水晶。", ui.shiQiInfo);
+			await explain("应战让原攻落空，原增伤不会传给新攻击。应战命中给团队 1 水晶。", ui.shiQiInfo);
 			await turn(ally, { card: "shengDun", target: ally });
 			say("圣女：火系攻击来了。要应战、用圣光，还是承伤？", me,
 				"圣光使原攻击落空，不会发起新攻击，也能挡魔弹。基础牌堆中只有 11 / 150 张。");
@@ -257,11 +279,10 @@ export function startRuleTutorial(chapter = 1) {
 			say("你有 5 张手牌，通常上限是 6。狂战士打来时，点「取消」承伤。", me);
 			const morale = game.lanShiQi;
 			await turn(enemy, { card: "huoYanZhan", target: me });
-			say("承伤 2 → 摸 2 张 → 爆 1 张 → 蓝方士气 −" + (morale - game.lanShiQi), ui.shiQiInfo,
+			await explain("承伤 2 → 摸 2 张 → 爆 1 张 → 蓝方士气 −" + (morale - game.lanShiQi), ui.shiQiInfo,
 				"普通弃牌不会扣士气。手牌多时，出牌和弃牌能腾出空间。手牌少时，摸牌可以补充行动选择。");
-			await game.delay(1);
 
-			say("圣女：我给你两点治疗，通常上限就是 2。下次受伤时可以先抵消伤害。", ally);
+			await explain("圣女：我给你两点治疗，通常上限就是 2。下次受伤时可以先抵消伤害。", ally);
 			await turn(ally, { skill: "zhiLiaoShu", target: me });
 			say("神箭手打出暗灭。跳过手牌响应，试着用治疗抵消伤害。", me);
 			await turn(otherEnemy, { card: "anMie", target: me });
@@ -272,7 +293,7 @@ export function startRuleTutorial(chapter = 1) {
 			await turn(me);
 			say("主动攻击命中给团队 1 宝石。手牌快满时，出牌或应战也能腾出空位。", me);
 			await turn(enemy, { card: "fengShenZhan", target: me });
-			say("圣女：购买要留 3 个手牌空位。摸 3 张，给团队 1 宝石、1 水晶。", ui.shiQiInfo,
+			await explain("圣女：购买要留 3 个手牌空位。摸 3 张，给团队 1 宝石、1 水晶。", ui.shiQiInfo,
 				"战绩区只剩 1 格时任选 1 颗，满格时只摸牌。宝石和水晶统称为星石。");
 			await turn(ally, { skill: "_gouMai" });
 			await turn(otherEnemy, { card: "shengDun", target: otherEnemy });
@@ -303,7 +324,7 @@ export function startRuleTutorial(chapter = 1) {
 				}
 			});
 			await turn(me);
-			say("狂战士将中毒放在圣女面前。下个行动阶段前造成 1 点法术伤害，然后移除。", ally);
+			await explain("狂战士将中毒放在圣女面前。下个行动阶段前造成 1 点法术伤害，然后移除。", ally);
 			await turn(enemy, { card: "zhongDu", target: ally });
 			await turn(ally, { card: "shengDun", target: me });
 			if (me.hasExpansions("_shengDun")) say("圣女：圣盾能替你挡下一次攻击，保住手牌空位。", me);
