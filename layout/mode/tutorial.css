@@ -21,6 +21,23 @@
 	font-size: .78em;
 	color: #d8b774;
 }
+.tutorial-battle-hint small {
+	display: block;
+	margin-top: 4px;
+	color: #ffdc85;
+	text-align: right;
+}
+.tutorial-continue {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 2;
+	border: none;
+	background: transparent;
+	cursor: pointer;
+	touch-action: manipulation;
+}
 .tutorial-focus {
 	outline: 3px solid #ffdc85 !important;
 	outline-offset: 4px;

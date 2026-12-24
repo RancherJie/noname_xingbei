@@ -761,22 +761,17 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
                 lib.skill._tiLian.subSkill[name].markimage = image;
             }
         });
-        Object.keys(lib.skill).forEach(function (name) {
-            var skill = lib.skill[name];
-            if (!skill || !lightMarkArtMap[skill.markimage]) return;
-            skill.markimage = "extension/" + extensionName + "/image/" + lightMarkArtMap[skill.markimage];
-        });
     }
 
     function decorateLightMarks() {
-        if (!isXianJianTheme()) return;
+        if (!isXianJianTheme() || !configValue("cardArt", true)) return;
+        // 本体按 markimage 原路径识别红蓝指示物，只替换界面节点的背景。
         document.querySelectorAll(".player .card.mark").forEach(function (mark) {
             var skill = mark.name && lib.skill[mark.name];
-            if (!skill || typeof skill.markimage != "string" ||
-                skill.markimage.indexOf("extension/" + extensionName + "/image/") !== 0) return;
-            if (skill.markimage.indexOf("huangDeng_xianxia.webp") === -1 &&
-                skill.markimage.indexOf("lanDeng_xianxia.webp") === -1) return;
-            if (mark.setBackgroundImage) mark.setBackgroundImage(skill.markimage);
+            var image = skill && lightMarkArtMap[skill.markimage];
+            if (image && mark.setBackgroundImage) {
+                mark.setBackgroundImage("extension/" + extensionName + "/image/" + image);
+            }
         });
     }
 
