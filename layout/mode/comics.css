@@ -1,3 +1,10 @@
+/* The game scales its board on resize. Keep the reader at viewport size. */
+body.comics-mode {
+	width: 100% !important;
+	height: 100% !important;
+	transform: none !important;
+}
+
 .xingbei-comics {
 	position: absolute;
 	inset: 0;
@@ -41,6 +48,12 @@
 	font-size: 20px;
 }
 
+.xingbei-comics .comic-jump {
+	flex: 0 1 168px;
+	min-width: 0;
+}
+
+.xingbei-comics .comic-jump,
 .xingbei-comics button {
 	min-height: 38px;
 	padding: 5px 12px;
@@ -71,6 +84,7 @@
 }
 
 .xingbei-comics .comic-library {
+	position: relative;
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
@@ -155,6 +169,20 @@
 }
 
 @media (max-width: 640px) {
+	.xingbei-comics .comic-header {
+		gap: 6px;
+	}
+
+	.xingbei-comics .comic-header h1,
+	.xingbei-comics .comic-home {
+		white-space: nowrap;
+	}
+
+	.xingbei-comics .comic-header :is(button, select) {
+		padding-inline: 6px;
+		font-size: 14px;
+	}
+
 	.xingbei-comics .comic-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}

@@ -74,6 +74,8 @@ extension/*
 !extension/电啸龙吟/**
 !extension/创世纪/
 !extension/创世纪/**
+!extension/结束乐队/
+!extension/结束乐队/**
 
 # Exclude unreferenced audio bundles left from the previous extension source.
 extension/百年战争·序章/audio-data/
